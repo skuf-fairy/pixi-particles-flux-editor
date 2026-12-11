@@ -26,7 +26,7 @@ const descriptions: Record<string, string> = {
   'Unlimited particles':
     'Removes the limit on particles alive at the same time. Long lifetimes and frequent waves can create a very large population.',
   'Particle limit':
-    'Maximum number of live particles. Attempts above this limit are skipped until particles die and free space. Zero prevents creation.',
+    'Maximum live particles. At capacity, Drop skips births and Replace oldest replaces the oldest particle. Zero prevents creation.',
   Lifetime:
     'How long each particle lives, in milliseconds. At the end of its life it disappears and its view can be reused. Zero means the particle never becomes active.',
   'Lifetime mode':
@@ -38,7 +38,7 @@ const descriptions: Record<string, string> = {
   Direction:
     'Initial movement direction. Angles use screen coordinates: 0° points right, 90° down, 180° left, and 270° up. Without this behavior, direction is random over a full circle.',
   'Direction mode':
-    'Fixed uses one angle. Random range samples an angle per particle. Wave burst adds an angle step for each particle within the same wave.',
+    'Fixed uses one angle; Range samples an angle at birth; Burst steps the angle within a wave; Shape derives direction from a Torus or Chain.',
   Angle: 'Movement angle in degrees: 0° right, 90° down, 180° left, 270° up.',
   'Angle min': 'One bound of the randomly sampled direction, in degrees. For an upward cone, try 250° and 290°.',
   'Angle max':
@@ -49,13 +49,13 @@ const descriptions: Record<string, string> = {
   'Rotate with direction':
     'Aligns the particle view with its movement direction. The Rotation curve adds an offset to this angle.',
   Speed:
-    'Movement speed over particle lifetime, in pixels per reference frame at 60 Hz. A value of 1 is about 60 pixels per second with a unit direction. Negative values move in the opposite direction.',
+    'Movement speed over particle lifetime, in units per second. A value of 60 moves about 60 pixels per second at 100% zoom. Negative values reverse the authored direction.',
   Opacity:
     'Transparency over lifetime: 0 is invisible and 1 is fully opaque. Start at 0, rise to 1, then return to 0 for a fade in and out.',
   Rotation:
     'Rotation offset over particle lifetime, in degrees. This is an absolute angle curve, not angular velocity. When direction alignment is enabled, this offset is added to it.',
   Gravity:
-    'Changes the vertical component of movement direction over time. Positive values bend motion downward, negative values upward. Speed also affects the resulting movement; a path overrides gravity.',
+    'Vertical acceleration in units per second squared. Positive values accelerate down, negative values accelerate up. Independent of speed; a wave path overrides gravity.',
   Scale:
     'Size multiplier over particle lifetime. 1 uses the original texture size, 0.5 halves it, and 0 makes it invisible. Use separate axes to stretch the particle.',
   'Independent X / Y':
@@ -68,6 +68,10 @@ const descriptions: Record<string, string> = {
     'Expression for the local path height, such as 35*sin(x/35). Use x for accumulated horizontal distance and math names such as sin, cos, PI and sqrt.',
   Easing:
     'Controls how values change between each pair of keyframes. Linear changes evenly; ease-in starts slowly; ease-out ends slowly. Easing applies separately to every segment.',
+  'Random between curves':
+    'Samples a single blend factor at birth and uses it between two independently editable curves throughout the particle lifetime.',
+  Interpolation:
+    'Easing interpolates each segment using the selected function. Hermite uses incoming/outgoing slopes in value units per normalized lifetime (0 to 1).',
   'Random multiplier':
     'Samples one multiplier per particle for this numeric behavior. That multiplier scales the whole curve for the particle’s lifetime; it is not resampled every frame.',
   'Multiplier min':
@@ -90,7 +94,7 @@ const descriptions: Record<string, string> = {
     'Shows the origin marker and spawn shape outlines in the preview. Guides do not affect emission and are not part of the emitter configuration.',
   'Spawn guides': 'Shows the origin marker and spawn shape outlines in the preview. Does not affect particle behavior.',
   'Follow pointer':
-    'Temporarily moves the preview emitter origin to your pointer. Leaving the canvas restores the configured origin. Exported coordinates stay unchanged.',
+    'Moves the selected pointer target in the preview: source, custom origin, moving obstacle, field or trigger area. Leaving the preview restores the saved position.',
   'Spawn shapes':
     'Defines where particles appear relative to the origin. Multiple shapes are chosen with equal probability. Without a shape, particles spawn at the origin.',
   'Share position within wave':
@@ -100,7 +104,7 @@ const descriptions: Record<string, string> = {
   'Offset X':
     'Horizontal shape offset from the emitter origin, in pixels. For a rectangle this positions its starting corner; for a torus it positions its center.',
   'Offset Y': 'Vertical shape offset from the emitter origin, in pixels. Positive values move the shape down.',
-  Width: 'Width of the rectangular spawn area, in pixels. Particles are sampled across its interior.',
+  Width: 'Width in scene units: rectangle width for spawn geometry, stroke width for trails.',
   Height: 'Height of the rectangular spawn area, in pixels. Particles are sampled across its interior.',
   'Outer radius':
     'Outer edge of the torus spawn area, in pixels. Together with the inner radius it defines the ring thickness.',

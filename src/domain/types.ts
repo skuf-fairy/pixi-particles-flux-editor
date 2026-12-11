@@ -10,6 +10,7 @@ export interface SceneSettings {
   grid: boolean;
   guides: boolean;
   followPointer: boolean;
+  pointerTarget: string;
   blend: 'normal' | 'add' | 'screen';
   zoom: number;
   timeScale: number;
@@ -17,9 +18,10 @@ export interface SceneSettings {
   bloom: boolean;
 }
 export interface Project {
-  version: 2;
+  version: 3;
   name: string;
   config: ParticleEmitterConfig;
+  options?: import('./runtimeOptions').ProjectOptions;
   textures: TextureAsset[];
   scene: SceneSettings;
 }
@@ -29,8 +31,10 @@ export interface Preset {
   description: string;
   color: string;
   project: Project;
+  category: string;
+  features: {label: string; description: string}[];
 }
-export type InspectorTab = 'emitter' | 'particle' | 'shape' | 'texture' | 'scene';
+export type InspectorTab = 'emitter' | 'particle' | 'shape' | 'texture' | 'scene' | 'motion' | 'world';
 export interface EditorState {
   project: Project;
   playing: boolean;

@@ -62,7 +62,7 @@
     "vite": "8.3.8"
   },
   "dependencies": {
-    "particle-flux": "2.0.0",
+    "particle-flux": "3.0.0",
     "pixi-filters": "6.1.0",
     "pixi.js": "8.7.2",
     "react": "19.1.0",

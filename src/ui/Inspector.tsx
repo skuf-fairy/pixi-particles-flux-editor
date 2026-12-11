@@ -1,11 +1,21 @@
 import React from 'react';
 
-import type {DirectionConfig, NumberTimelapsesConfig, ParticleConfig, SpawnShape, SpawnShapeType} from 'particle-flux';
+import type {NumberCurveConfig} from 'particle-flux';
 
 import {useEditor, useStore} from '../context';
 import {TEXTURES, curve} from '../domain/presets';
 import {ColorField, NumberField, Section, Select, TextField, Toggle} from './Controls';
 import {CurveEditor} from './CurveEditor';
+import {
+  FeatureField,
+  FeatureFields,
+  colorConfig,
+  directionSchema,
+  emissionFields,
+  motionFields,
+  particleFields,
+  worldFields,
+} from './FeatureEditor';
 
 export function Inspector() {
   const {store} = useEditor();
@@ -14,6 +24,8 @@ export function Inspector() {
     {value: 'emitter', label: 'Emitter'},
     {value: 'particle', label: 'Particle'},
     {value: 'shape', label: 'Spawn'},
+    {value: 'motion', label: 'Motion'},
+    {value: 'world', label: 'World'},
     {value: 'texture', label: 'Texture'},
     {value: 'scene', label: 'Scene'},
   ] as const;
@@ -31,7 +43,11 @@ export function Inspector() {
         ))}
       </div>
       <div className="inspector-content" role="tabpanel" aria-label={`${tab} settings`} key={tab}>
-        {tab === 'emitter' ? (
+        {tab === 'motion' ? (
+          <MotionInspector />
+        ) : tab === 'world' ? (
+          <WorldInspector />
+        ) : tab === 'emitter' ? (
           <EmitterInspector />
         ) : tab === 'particle' ? (
           <ParticleInspector />
@@ -50,7 +66,14 @@ function EmitterInspector() {
   const {store, actions} = useEditor();
   const {emitterConfig: c} = useStore(store).project.config;
   const interval = c.spawnInterval;
-  const mode = interval === undefined ? 'Manual' : typeof interval === 'number' ? 'Fixed interval' : 'Random interval';
+  const mode =
+    c.emissionRate !== undefined
+      ? 'Rate'
+      : interval === undefined
+        ? 'Manual'
+        : typeof interval === 'number'
+          ? 'Fixed interval'
+          : 'Random interval';
   return (
     <>
       <div className="inspector-intro">
@@ -61,9 +84,10 @@ function EmitterInspector() {
         <Select
           label="Emission mode"
           value={mode}
-          options={['Fixed interval', 'Random interval', 'Manual']}
+          options={['Fixed interval', 'Random interval', 'Manual', ...(c.emissionRate !== undefined ? ['Rate'] : [])]}
           onChange={(v) =>
             actions.emitter({
+              emissionRate: undefined,
               spawnInterval: v === 'Manual' ? undefined : v === 'Fixed interval' ? 40 : {min: 20, max: 80},
             })
           }
@@ -98,22 +122,22 @@ function EmitterInspector() {
         <NumberField
           label="Initial delay"
           suffix="ms"
-          value={c.spawnTimeout ?? 0}
+          value={c.startDelay ?? 0}
           min={0}
-          onChange={(spawnTimeout) => actions.emitter({spawnTimeout})}
+          onChange={(startDelay) => actions.emitter({startDelay})}
         />
         <Toggle
           label="Emit indefinitely"
-          checked={c.spawnTime === undefined || c.spawnTime === Infinity}
-          onChange={(v) => actions.emitter({spawnTime: v ? undefined : 2000})}
+          checked={c.emissionDuration === undefined || c.emissionDuration === Infinity}
+          onChange={(v) => actions.emitter({emissionDuration: v ? undefined : 2000})}
         />
-        {c.spawnTime !== undefined && c.spawnTime !== Infinity && (
+        {c.emissionDuration !== undefined && c.emissionDuration !== Infinity && (
           <NumberField
             label="Emission duration"
             suffix="ms"
-            value={c.spawnTime}
+            value={c.emissionDuration}
             min={0}
-            onChange={(spawnTime) => actions.emitter({spawnTime})}
+            onChange={(emissionDuration) => actions.emitter({emissionDuration})}
           />
         )}
         <Toggle
@@ -128,10 +152,10 @@ function EmitterInspector() {
       <Section title="Population">
         <NumberField
           label="Particles per wave"
-          value={c.spawnParticlesPerWave ?? 1}
+          value={c.particlesPerWave ?? 1}
           min={0}
           step={1}
-          onChange={(spawnParticlesPerWave) => actions.emitter({spawnParticlesPerWave})}
+          onChange={(particlesPerWave) => actions.emitter({particlesPerWave})}
         />
         <NumberField
           label="Spawn chance"
@@ -139,8 +163,8 @@ function EmitterInspector() {
           min={0}
           max={100}
           step={0.1}
-          value={c.spawnChance ?? 100}
-          onChange={(spawnChance) => actions.emitter({spawnChance})}
+          value={c.particleSpawnChance ?? 100}
+          onChange={(particleSpawnChance) => actions.emitter({particleSpawnChance})}
         />
         <Toggle
           label="Unlimited particles"
@@ -156,6 +180,26 @@ function EmitterInspector() {
           />
         )}
       </Section>
+      <div className="panel-padding">
+        <p className="help">
+          Rate emission replaces interval waves. Cycles require a finite, positive duration. Distance emission uses the
+          moving source in the World panel.
+        </p>
+      </div>
+      <FeatureFields
+        fields={emissionFields}
+        value={c}
+        onChange={(next) => {
+          if (next.emissionRate !== undefined && next.emissionRate !== c.emissionRate) next.spawnInterval = undefined;
+          if (
+            next.emissionCycles !== undefined &&
+            next.emissionCycles !== 1 &&
+            (!Number.isFinite(next.emissionDuration) || !next.emissionDuration)
+          )
+            next.emissionDuration = 2000;
+          actions.emitter(next);
+        }}
+      />
     </>
   );
 }
@@ -163,15 +207,11 @@ function ParticleInspector() {
   const {store, actions} = useEditor();
   const c = useStore(store).project.config.particleConfig;
   const life = c.lifeTime;
-  const d = c.direction;
-  const directionMode = d && 'angle' in d ? 'Fixed' : d && 'startAngle' in d ? 'Wave burst' : 'Random range';
-  const direction = (patch: Partial<DirectionConfig>) =>
-    actions.particle({direction: {...d, ...patch} as DirectionConfig});
   const curves = [
-    {key: 'speed', title: 'Speed', hint: 'units / frame', initial: 2},
+    {key: 'speed', title: 'Speed', hint: 'units / second', initial: 120},
     {key: 'alpha', title: 'Opacity', hint: '0 — 1', initial: 1},
     {key: 'rotation', title: 'Rotation', hint: 'degrees', initial: 0},
-    {key: 'gravity', title: 'Gravity', hint: 'direction force', initial: 0},
+    {key: 'gravity', title: 'Gravity', hint: 'units / second²', initial: 0},
   ] as const;
   return (
     <>
@@ -229,70 +269,12 @@ function ParticleInspector() {
           </div>
         )}
       </Section>
-      <Section
-        title="Direction"
-        hint="degrees"
-        enabled={!!d}
-        onToggle={(v) => actions.particle({direction: v ? {minAngle: 0, maxAngle: 360} : undefined})}
-      >
-        <Select
-          label="Direction mode"
-          value={directionMode}
-          options={['Fixed', 'Random range', 'Wave burst']}
-          onChange={(v) =>
-            actions.particle({
-              direction: {
-                ...(v === 'Fixed'
-                  ? {angle: 270}
-                  : v === 'Wave burst'
-                    ? {startAngle: 0, deltaAngle: 15}
-                    : {minAngle: 0, maxAngle: 360}),
-                isRotateByDirection: d?.isRotateByDirection,
-              },
-            })
-          }
-        />
-        {d && 'angle' in d && (
-          <NumberField label="Angle" suffix="°" value={d.angle} onChange={(angle) => direction({angle})} />
-        )}
-        {d && 'minAngle' in d && (
-          <div className="field-grid">
-            <NumberField
-              label="Angle min"
-              suffix="°"
-              value={d.minAngle}
-              onChange={(minAngle) => direction({minAngle})}
-            />
-            <NumberField
-              label="Angle max"
-              suffix="°"
-              value={d.maxAngle}
-              onChange={(maxAngle) => direction({maxAngle})}
-            />
-          </div>
-        )}
-        {d && 'startAngle' in d && (
-          <div className="field-grid">
-            <NumberField
-              label="Start angle"
-              suffix="°"
-              value={d.startAngle}
-              onChange={(startAngle) => direction({startAngle})}
-            />
-            <NumberField
-              label="Angle per particle"
-              suffix="°"
-              value={d.deltaAngle}
-              onChange={(deltaAngle) => direction({deltaAngle})}
-            />
-          </div>
-        )}
-        <Toggle
-          label="Rotate with direction"
-          checked={!!d?.isRotateByDirection}
-          onChange={(isRotateByDirection) => direction({isRotateByDirection})}
-        />
-      </Section>
+      <FeatureField
+        label="Direction"
+        schema={directionSchema}
+        value={c.direction}
+        onChange={(direction) => actions.particle({direction})}
+      />
       {curves.map(({key, title, hint, initial}) => (
         <Section
           key={key}
@@ -315,8 +297,7 @@ function ParticleInspector() {
           label="Independent X / Y"
           checked={!!c.scale && 'x' in c.scale}
           onChange={(v) => {
-            const current =
-              c.scale && 'timelapses' in c.scale ? c.scale : c.scale && 'x' in c.scale ? c.scale.x : curve(1);
+            const current = c.scale && 'keys' in c.scale ? c.scale : c.scale && 'x' in c.scale ? c.scale.x : curve(1);
             actions.particle({scale: v ? {x: current, y: structuredClone(current)} : current});
           }}
         />
@@ -329,8 +310,8 @@ function ParticleInspector() {
                 onChange={(x) =>
                   actions.particle({
                     scale: {
-                      ...(c.scale as {x: NumberTimelapsesConfig; y: NumberTimelapsesConfig}),
-                      x: x as NumberTimelapsesConfig,
+                      ...(c.scale as {x: NumberCurveConfig; y: NumberCurveConfig}),
+                      x: x as NumberCurveConfig,
                     },
                   })
                 }
@@ -341,70 +322,42 @@ function ParticleInspector() {
                 onChange={(y) =>
                   actions.particle({
                     scale: {
-                      ...(c.scale as {x: NumberTimelapsesConfig; y: NumberTimelapsesConfig}),
-                      y: y as NumberTimelapsesConfig,
+                      ...(c.scale as {x: NumberCurveConfig; y: NumberCurveConfig}),
+                      y: y as NumberCurveConfig,
                     },
                   })
                 }
               />
             </>
           ) : (
-            <CurveEditor
-              value={c.scale}
-              onChange={(scale) => actions.particle({scale: scale as NumberTimelapsesConfig})}
-            />
+            <CurveEditor value={c.scale} onChange={(scale) => actions.particle({scale: scale as NumberCurveConfig})} />
           ))}
       </Section>
-      <Section
-        title="Color"
-        hint="tint over life"
-        enabled={!!c.color}
-        onToggle={(v) => actions.particle({color: v ? {timelapses: [{time: 0, value: '#ffffff'}]} : undefined})}
-      >
-        {c.color && (
-          <CurveEditor
-            color
-            value={c.color}
-            onChange={(color) => actions.particle({color: color as ParticleConfig['color']})}
-          />
-        )}
-      </Section>
-      <Section
-        title="Path expression"
-        enabled={!!c.path}
-        onToggle={(v) => actions.particle({path: v ? {path: '35*sin(x/35)'} : undefined})}
-        defaultOpen={!!c.path}
-      >
-        <TextField label="y = f(x)" value={c.path?.path || ''} onChange={(path) => actions.particle({path: {path}})} />
-        <p className="help">Use sin, cos, PI, sqrt and x. A path takes precedence over gravity.</p>
-      </Section>
+      <FeatureField
+        label="Color"
+        schema={colorConfig}
+        value={c.color}
+        onChange={(color) => actions.particle({color})}
+      />
+      <FeatureField
+        label="Wave path"
+        schema={particleFields.path}
+        value={c.path}
+        onChange={(path) => actions.particle({path})}
+      />
+      <div className="panel-padding">
+        <p className="help">
+          Wave paths override gravity and cannot combine with velocity, forces, orbital motion or collisions. Motion
+          settings use units per second.
+        </p>
+      </div>
     </>
   );
 }
-const newShape = (type: SpawnShapeType): SpawnShape =>
-  type === 'Chain'
-    ? {
-        type,
-        chain: [
-          {x: -70, y: 0},
-          {x: 0, y: -60},
-          {x: 70, y: 0},
-        ],
-      }
-    : type === 'Rectangle'
-      ? {type, x: -50, y: -50, width: 100, height: 100}
-      : type === 'Torus'
-        ? {type, x: 0, y: 0, innerRadius: 0, outerRadius: 50, startAngle: 0, endAngle: 360}
-        : {type, x: 0, y: 0};
 function ShapeInspector() {
   const {store, actions} = useEditor();
   const {config, scene} = useStore(store).project;
-  const c = config.particleConfig,
-    behavior = c.spawnShape;
-  const shapes = behavior ? (Array.isArray(behavior.shape) ? behavior.shape : [behavior.shape]) : [];
-  const setShapes = (next: SpawnShape[]) =>
-    actions.particle({spawnShape: next.length ? {...behavior, shape: next.length === 1 ? next[0] : next} : undefined});
-  const update = (index: number, shape: SpawnShape) => setShapes(shapes.map((s, i) => (i === index ? shape : s)));
+  const c = config.particleConfig;
   const pos = c.spawnPosition || {x: 0, y: 0};
   return (
     <>
@@ -435,116 +388,17 @@ function ShapeInspector() {
           onChange={(followPointer) => actions.scene({followPointer})}
         />
       </Section>
-      <Section title="Spawn shapes" hint={`${shapes.length} active`}>
-        <Toggle
-          label="Share position within wave"
-          checked={!!behavior?.isGroupWave}
-          onChange={(isGroupWave) =>
-            actions.particle({spawnShape: {shape: behavior?.shape || newShape('Point'), isGroupWave}})
-          }
-        />
-        <p className="help">Multiple shapes are sampled with equal probability.</p>
-      </Section>
-      {shapes.map((shape, index) => (
-        <Section key={index} title={`Shape ${index + 1}`} hint={shape.type}>
-          <Select
-            label="Geometry"
-            value={shape.type}
-            options={['Point', 'Rectangle', 'Torus', 'Chain']}
-            onChange={(v) => update(index, newShape(v as SpawnShapeType))}
-          />
-          {shape.type !== 'Chain' && (
-            <div className="field-grid">
-              <NumberField label="Offset X" value={shape.x} onChange={(x) => update(index, {...shape, x})} />
-              <NumberField label="Offset Y" value={shape.y} onChange={(y) => update(index, {...shape, y})} />
-            </div>
-          )}
-          {shape.type === 'Rectangle' && (
-            <div className="field-grid">
-              <NumberField label="Width" value={shape.width} onChange={(width) => update(index, {...shape, width})} />
-              <NumberField
-                label="Height"
-                value={shape.height}
-                onChange={(height) => update(index, {...shape, height})}
-              />
-            </div>
-          )}
-          {shape.type === 'Torus' && (
-            <>
-              <div className="field-grid">
-                <NumberField
-                  label="Outer radius"
-                  min={0}
-                  value={shape.outerRadius}
-                  onChange={(outerRadius) => update(index, {...shape, outerRadius})}
-                />
-                <NumberField
-                  label="Inner radius"
-                  min={0}
-                  value={shape.innerRadius ?? 0}
-                  onChange={(innerRadius) => update(index, {...shape, innerRadius})}
-                />
-              </div>
-              <div className="field-grid">
-                <NumberField
-                  label="Sector start"
-                  suffix="°"
-                  value={shape.startAngle ?? 0}
-                  onChange={(startAngle) => update(index, {...shape, startAngle})}
-                />
-                <NumberField
-                  label="Sector end"
-                  suffix="°"
-                  value={shape.endAngle ?? 360}
-                  onChange={(endAngle) => update(index, {...shape, endAngle})}
-                />
-              </div>
-            </>
-          )}
-          {shape.type === 'Chain' && (
-            <>
-              {shape.chain.map((point, p) => (
-                <div className="point-row" key={p}>
-                  <NumberField
-                    label={`Point ${p + 1} X`}
-                    value={point.x}
-                    onChange={(x) =>
-                      update(index, {...shape, chain: shape.chain.map((v, i) => (i === p ? {...v, x} : v))})
-                    }
-                  />
-                  <NumberField
-                    label={`Point ${p + 1} Y`}
-                    value={point.y}
-                    onChange={(y) =>
-                      update(index, {...shape, chain: shape.chain.map((v, i) => (i === p ? {...v, y} : v))})
-                    }
-                  />
-                  <button
-                    className="icon-button"
-                    aria-label={`Remove point ${p + 1}`}
-                    onClick={() => update(index, {...shape, chain: shape.chain.filter((_, i) => i !== p)})}
-                  >
-                    ×
-                  </button>
-                </div>
-              ))}
-              <button
-                className="add-button"
-                onClick={() => update(index, {...shape, chain: [...shape.chain, {x: 0, y: 0}]})}
-              >
-                + Add point
-              </button>
-            </>
-          )}
-          <button className="text-button danger" onClick={() => setShapes(shapes.filter((_, i) => i !== index))}>
-            Remove shape
-          </button>
-        </Section>
-      ))}
+      <FeatureField
+        label="Spawn shapes"
+        schema={particleFields.spawnShape}
+        value={c.spawnShape}
+        onChange={(spawnShape) => actions.particle({spawnShape})}
+      />
       <div className="panel-padding">
-        <button className="add-button" onClick={() => setShapes([...shapes, newShape('Point')])}>
-          + Add spawn shape
-        </button>
+        <p className="help">
+          Traversal supports a single Torus or Chain without group waves. Shape direction uses outward/inward for Torus
+          and tangent/normal for Chain. Mask points support individual weights.
+        </p>
       </div>
     </>
   );
@@ -624,11 +478,6 @@ function SceneInspector() {
         />
         <Toggle label="Grid" checked={s.grid} onChange={(grid) => actions.scene({grid})} />
         <Toggle label="Spawn guides" checked={s.guides} onChange={(guides) => actions.scene({guides})} />
-        <Toggle
-          label="Follow pointer"
-          checked={s.followPointer}
-          onChange={(followPointer) => actions.scene({followPointer})}
-        />
         <Select
           label="Blend mode"
           value={s.blend}
@@ -645,6 +494,36 @@ function SceneInspector() {
           step={0.1}
           onChange={(zoom) => actions.scene({zoom})}
         />
+      </Section>
+      <Section title="Pointer interaction">
+        <Toggle
+          label="Follow pointer"
+          checked={s.followPointer}
+          onChange={(followPointer) => actions.scene({followPointer})}
+        />
+        <Select
+          label="Pointer target"
+          value={s.pointerTarget}
+          options={[
+            {value: 'source', label: 'Spawn source'},
+            {value: 'custom', label: 'Custom simulation origin'},
+            ...(project.options?.collisionShapes || []).flatMap((shape, i) =>
+              'motion' in shape && shape.motion === 'linear'
+                ? [{value: `obstacle:${i}`, label: `Moving obstacle ${i + 1}`}]
+                : [],
+            ),
+            ...(project.options?.fields || []).map((_, i) => ({value: `field:${i}`, label: `Force field ${i + 1}`})),
+            ...(project.options?.triggerAreas || []).map((_, i) => ({
+              value: `area:${i}`,
+              label: `Trigger area ${i + 1}`,
+            })),
+          ]}
+          onChange={(pointerTarget) => actions.scene({pointerTarget})}
+        />
+        <p className="help">
+          Move across the preview. Moving obstacles need Motion → Linear in World. Leaving the preview restores the
+          saved position.
+        </p>
       </Section>
       <Section title="Simulation">
         <NumberField
@@ -681,6 +560,49 @@ function SceneInspector() {
           configuration.
         </p>
       </Section>
+    </>
+  );
+}
+
+function MotionInspector() {
+  const {store, actions} = useEditor();
+  const c = useStore(store).project.config.particleConfig;
+  return (
+    <>
+      <div className="inspector-intro">
+        <h2>Motion & dynamics</h2>
+        <p>Velocity, forces, turbulence and speed-driven appearance.</p>
+      </div>
+      <FeatureFields
+        fields={{...motionFields, collision: particleFields.collision, trail: particleFields.trail}}
+        value={c}
+        onChange={(next) => actions.particle(next)}
+      />
+      <div className="panel-padding">
+        <p className="help">
+          Collisions require World simulation space and obstacles. Trails render automatically. Inherit velocity and
+          lifetime by speed use the source transform, including Follow pointer.
+        </p>
+      </div>
+    </>
+  );
+}
+function WorldInspector() {
+  const {store, actions} = useEditor();
+  const p = useStore(store).project;
+  return (
+    <>
+      <div className="inspector-intro">
+        <h2>Simulation world</h2>
+        <p>Source space, fields, obstacles and child effects.</p>
+      </div>
+      <FeatureFields fields={worldFields} value={p.options || {}} onChange={(options) => actions.options(options)} />
+      <div className="panel-padding">
+        <p className="help">
+          World settings are saved with the complete project. Sub emitters use the selected textures; enter/exit rules
+          need an area ID. Custom space requires a custom transform.
+        </p>
+      </div>
     </>
   );
 }

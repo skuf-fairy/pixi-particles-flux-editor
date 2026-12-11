@@ -30,7 +30,7 @@ export class EditorUseCases {
   }
   commit(project: Project): boolean {
     try {
-      this.config.validate(project.config);
+      this.config.validate(project.config, project.options);
       this.past.push(this.store.getState().project);
       if (this.past.length > 60) this.past.shift();
       this.future = [];
@@ -57,7 +57,27 @@ export class EditorUseCases {
   }
   particle(patch: Partial<ParticleConfig>): void {
     const p = this.store.getState().project;
-    this.commit({...p, config: {...p.config, particleConfig: {...p.config.particleConfig, ...patch}}});
+    const options = patch.collision
+      ? {
+          ...p.options,
+          simulationSpace: 'world' as const,
+          ...(!p.options?.collisionPlanes?.length && !p.options?.collisionShapes?.length
+            ? {collisionPlanes: [{point: {x: 0, y: 140}, normal: {x: 0, y: -1}}]}
+            : {}),
+        }
+      : p.options;
+    this.commit({
+      ...p,
+      ...(options ? {options} : {}),
+      config: {...p.config, particleConfig: {...p.config.particleConfig, ...patch}},
+    });
+  }
+  options(options: import('../domain/runtimeOptions').ProjectOptions): void {
+    const p = this.store.getState().project;
+    if (options.simulationSpace === 'custom' && !options.customTransform)
+      options = {...options, customTransform: {x: 0, y: 0}};
+    if (options.children?.length && !p.options?.children?.length) options = {...options, simulationSpace: 'world'};
+    this.commit({...p, options});
   }
   scene(patch: Partial<SceneSettings>): void {
     const p = this.store.getState().project;
@@ -114,7 +134,7 @@ export class EditorUseCases {
     this.store.patch({
       notice: project
         ? 'Project exported with textures and scene settings'
-        : 'particle-flux 2.0.0 configuration exported',
+        : 'particle-flux 3.0.0 configuration exported',
       error: '',
     });
   }

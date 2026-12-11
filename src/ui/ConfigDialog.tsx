@@ -54,7 +54,7 @@ export function ConfigDialog() {
       >
         <div className="dialog-header">
           <div>
-            <span className="eyebrow">PARTICLE-FLUX 2.0.0</span>
+            <span className="eyebrow">PARTICLE-FLUX 3.0.0</span>
             <h2 id="config-title">Your effect, as code.</h2>
           </div>
           <button className="icon-button" ref={close} onClick={dismiss} aria-label="Close configuration">
@@ -92,8 +92,8 @@ export function ConfigDialog() {
           onChange={(e) => setText(e.target.value)}
         />
         <p className="help dialog-help">
-          Apply validates the full configuration before changing your effect. Config exports omit unlimited defaults;
-          project files preserve “Infinity” values.
+          Apply validates before changing your effect. Complete project includes world settings and child effects.
+          Infinite cycles use “Infinity”; import restores the numeric value.
         </p>
         {state.error && (
           <div role="alert" className="dialog-error">

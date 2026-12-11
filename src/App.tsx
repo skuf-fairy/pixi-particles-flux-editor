@@ -1,11 +1,11 @@
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 
 import {EditorProvider, createEditor, useEditor, useStore} from './context';
-import {PRESETS} from './domain/presets';
 import {ConfigDialog} from './ui/ConfigDialog';
 import {TextField} from './ui/Controls';
 import {Icon} from './ui/Icons';
 import {Inspector} from './ui/Inspector';
+import {PresetLibrary} from './ui/PresetLibrary';
 
 export function App() {
   const [editor] = useState(createEditor);
@@ -145,7 +145,7 @@ function Workspace() {
               </h1>
             </div>
             <span className="engine-tag">
-              <i /> particle-flux 2.0.0
+              <i /> particle-flux 3.0.0
             </span>
           </div>
           <div className="viewport-shell">
@@ -191,7 +191,7 @@ function Workspace() {
             <div className="viewport-caption">
               <span>
                 {project.scene.followPointer
-                  ? 'Move your pointer to guide the emitter'
+                  ? 'Move your pointer to control the selected target'
                   : 'Origin at center · coordinates in pixels'}
               </span>
               <span>PIXI JS / WEBGL</span>
@@ -273,99 +273,6 @@ function Workspace() {
       )}
       {modal === 'config' && <ConfigDialog />}
     </div>
-  );
-}
-function PresetLibrary() {
-  const {store, actions} = useEditor();
-  const {project} = useStore(store);
-  const [search, setSearch] = useState('');
-  // Match effect content rather than its editable name. This also keeps selection
-  // correct after undo, redo, imports, and restoring an autosaved project.
-  const selectedPresetId = useMemo(
-    () =>
-      PRESETS.find(
-        (preset) =>
-          JSON.stringify(preset.project.config) === JSON.stringify(project.config) &&
-          JSON.stringify(preset.project.textures) === JSON.stringify(project.textures),
-      )?.id,
-    [project.config, project.textures],
-  );
-  const visible = PRESETS.filter((p) => `${p.name} ${p.description}`.toLowerCase().includes(search.toLowerCase()));
-  return (
-    <aside className="library">
-      <div className="panel-heading">
-        <span>EXPLORER</span>
-        <span className="count-badge">{PRESETS.length}</span>
-      </div>
-      <div className="library-intro">
-        <h2>A spark of inspiration</h2>
-        <p>Start somewhere. Make it yours.</p>
-      </div>
-      <label className="search-field">
-        <Icon name="search" />
-        <input
-          aria-label="Search presets"
-          placeholder="Find an effect…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <kbd>/</kbd>
-      </label>
-      <div className="library-label">
-        STARTER EFFECTS <span>↓</span>
-      </div>
-      <div className="presets">
-        {visible.map((preset, index) => (
-          <button
-            className={`preset-card ${selectedPresetId === preset.id ? 'selected' : ''}`}
-            aria-pressed={selectedPresetId === preset.id}
-            key={preset.id}
-            onClick={() => actions.preset(preset)}
-          >
-            <span
-              className={`preset-art art-${preset.id}`}
-              style={{'--effect-color': preset.color} as React.CSSProperties}
-            >
-              <img src={preset.project.textures[0].url} alt="" />
-              {Array.from({length: 9}, (_, i) => (
-                <i
-                  key={i}
-                  style={{
-                    left: `${18 + ((i * 37 + index * 11) % 65)}%`,
-                    top: `${12 + ((i * 23 + index * 17) % 76)}%`,
-                    width: `${2 + (i % 4)}px`,
-                    height: `${2 + (i % 4)}px`,
-                    opacity: 0.3 + (i % 3) * 0.25,
-                  }}
-                />
-              ))}
-            </span>
-            <span className="preset-info">
-              <strong>{preset.name}</strong>
-              <small>{preset.description}</small>
-            </span>
-            <span className="preset-arrow">↗</span>
-          </button>
-        ))}
-        {!visible.length && <p className="help">No effects match “{search}”.</p>}
-      </div>
-      <div className="library-bottom">
-        <span className="mini-orbit">✳</span>
-        <strong>
-          Small particles.
-          <br />
-          Infinite possibilities.
-        </strong>
-        <p>
-          Every parameter is an invitation
-          <br />
-          to try something different.
-        </p>
-        <button className="text-button" onClick={() => store.patch({modal: 'config'})}>
-          Explore the configuration ↗
-        </button>
-      </div>
-    </aside>
   );
 }
 function PreviewCanvas() {

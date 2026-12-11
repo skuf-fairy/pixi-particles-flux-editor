@@ -1,9 +1,10 @@
 import {Application, Assets, Container, Graphics, Sprite, Texture} from 'pixi.js';
 
-import {ParticleEmitter} from 'particle-flux';
+import {ParticleEmitter, RadialField, VortexField, WindField} from 'particle-flux';
 import type {SpawnShape} from 'particle-flux';
 import type {AdvancedBloomFilter} from 'pixi-filters';
 
+import {runtimeOptions} from '../domain/runtimeOptions';
 import type {Project} from '../domain/types';
 import {EditorStore, PreviewStore} from '../stores/EditorStore';
 
@@ -13,6 +14,8 @@ export class PreviewRenderer {
   private world = new Container();
   private particles = new Container();
   private guides = new Graphics();
+  private worldGuides = new Graphics();
+  private trails = new Graphics();
   private emitter?: ParticleEmitter<Sprite>;
   private filter?: AdvancedBloomFilter;
   private unsubscribe?: () => void;
@@ -47,7 +50,7 @@ export class PreviewRenderer {
       this.app = app;
       host.appendChild(app.canvas);
       app.canvas.setAttribute('aria-label', 'Live particle preview');
-      this.world.addChild(this.particles, this.guides);
+      this.world.addChild(this.trails, this.particles, this.guides, this.worldGuides);
       app.stage.addChild(this.world);
       this.resize = new ResizeObserver(() => this.layout());
       this.resize.observe(host);
@@ -61,11 +64,20 @@ export class PreviewRenderer {
         if (playing && this.emitter) {
           this.accumulator += Math.min(ticker.deltaMS, 100) * project.scene.timeScale;
           for (let i = 0; i < 24 && this.accumulator >= 1000 / 60; i++) {
-            this.emitter.update(1000 / 60);
+            try {
+              this.emitter.update(1000 / 60);
+            } catch (error) {
+              this.editor.patch({
+                playing: false,
+                error: `Simulation: ${error instanceof Error ? error.message : String(error)}`,
+              });
+              break;
+            }
             this.elapsed += 1000 / 60;
             this.accumulator -= 1000 / 60;
           }
         }
+        this.drawTrails();
         this.reportTime += ticker.deltaMS;
         if (this.reportTime >= 150) {
           this.reportTime = 0;
@@ -82,13 +94,16 @@ export class PreviewRenderer {
   private async sync(): Promise<void> {
     const project = this.editor.getState().project;
     if (this.last === project || !this.app || this.disposed) return;
+    if (!project.scene.followPointer) this.pointer = undefined;
     const previous = this.last;
     this.last = project;
     const rebuild =
       !previous ||
       previous.config !== project.config ||
+      previous.options !== project.options ||
       previous.textures !== project.textures ||
-      previous.scene.seed !== project.scene.seed;
+      previous.scene.seed !== project.scene.seed ||
+      previous.scene.pointerTarget !== project.scene.pointerTarget;
     const revision = ++this.revision;
     if (rebuild) {
       try {
@@ -117,10 +132,13 @@ export class PreviewRenderer {
             return sprite;
           }),
           project.config,
-          {autoUpdate: false, seed: project.scene.seed},
+          {...this.createOptions(project), autoUpdate: false, seed: project.scene.seed},
         );
         if (
           project.config.emitterConfig.spawnInterval === undefined &&
+          project.config.emitterConfig.emissionRate === undefined &&
+          !project.config.emitterConfig.bursts?.length &&
+          !project.config.emitterConfig.emissionPerDistance &&
           project.config.emitterConfig.autoStart !== false
         )
           this.emitter.emitWave();
@@ -131,8 +149,9 @@ export class PreviewRenderer {
       }
     }
     if (!project.scene.followPointer) this.pointer = undefined;
-    if (this.emitter) this.emitter.config.spawnPosition = this.pointer || project.config.particleConfig.spawnPosition;
+
     this.particles.blendMode = project.scene.blend;
+    this.trails.blendMode = project.scene.blend;
     if (project.scene.bloom && !this.filter) {
       try {
         const {AdvancedBloomFilter} = await import('pixi-filters');
@@ -154,12 +173,14 @@ export class PreviewRenderer {
     this.drawGuides();
   }
   private drawGuides(): void {
-    const {config, scene} = this.editor.getState().project;
+    const {config, scene, options} = this.editor.getState().project;
     this.guides.clear();
     this.guides.visible = scene.guides;
-    const pos =
-      this.pointer && scene.followPointer ? this.pointer : config.particleConfig.spawnPosition || {x: 0, y: 0};
-    this.guides.position.set(pos.x, pos.y);
+    const pos = config.particleConfig.spawnPosition || {x: 0, y: 0};
+    const source = this.livePoint(options?.sourceTransform || {x: 0, y: 0}, 'source');
+    const container = options?.containerTransform || {x: 0, y: 0};
+    this.guides.position.set(pos.x + source.x - container.x, pos.y + source.y - container.y);
+    this.drawWorldGuides();
     this.guides
       .moveTo(-9, 0)
       .lineTo(9, 0)
@@ -183,12 +204,147 @@ export class PreviewRenderer {
           .moveTo(shape.x + Math.cos(start) * shape.innerRadius, shape.y + Math.sin(start) * shape.innerRadius)
           .arc(shape.x, shape.y, shape.innerRadius, start, end);
     }
+    if (shape.type === 'Mask')
+      for (const point of shape.points)
+        if (point.weight !== 0) this.guides.circle(shape.x + point.x, shape.y + point.y, 2);
     if (shape.type === 'Chain' && shape.chain.length)
       this.guides.poly(
         shape.chain.flatMap((p) => [p.x, p.y]),
         false,
       );
     this.guides.stroke({width: 1 / this.editor.getState().project.scene.zoom, color: 0xb6a5ed, alpha: 0.45});
+  }
+  private livePoint(base: {x: number; y: number}, target: string): {x: number; y: number} {
+    const scene = this.editor.getState().project.scene;
+    return scene.followPointer && scene.pointerTarget === target && this.pointer ? this.pointer : base;
+  }
+  private createOptions(project: Project) {
+    const o = project.options;
+    const factory = this.textures.map((texture) => () => {
+      const sprite = new Sprite(texture);
+      sprite.anchor.set(0.5);
+      return sprite;
+    });
+    const options = runtimeOptions(o, factory);
+    options.sourceTransform = () => this.livePoint(o?.sourceTransform || {x: 0, y: 0}, 'source');
+    if (o?.customTransform) options.customTransform = () => this.livePoint(o.customTransform!, 'custom');
+    options.collisionShapes = o?.collisionShapes?.map((shape, i) =>
+      'motion' in shape && shape.motion === 'linear' && typeof shape.center !== 'function'
+        ? {...shape, center: () => this.livePoint(shape.center as {x: number; y: number}, `obstacle:${i}`)}
+        : shape,
+    );
+    options.triggerAreas = o?.triggerAreas?.map((area, i) => ({
+      ...area,
+      center: () =>
+        this.livePoint((typeof area.center === 'function' ? area.center() : area.center) || {x: 0, y: 0}, `area:${i}`),
+    }));
+    options.forceFields = o?.fields?.map((field, i) => {
+      const config = {
+        ...field,
+        center: () =>
+          this.livePoint(
+            (typeof field.center === 'function' ? field.center() : field.center) || {x: 0, y: 0},
+            `field:${i}`,
+          ),
+      };
+      return field.type === 'wind'
+        ? new WindField(config as import('particle-flux').WindFieldOptions)
+        : field.type === 'radial'
+          ? new RadialField(config as import('particle-flux').PointFieldOptions)
+          : new VortexField(config as import('particle-flux').PointFieldOptions);
+    });
+    return options;
+  }
+  private drawTrails(): void {
+    this.trails.clear();
+    const project = this.editor.getState().project;
+    if (!project.config.particleConfig.trail && !project.options?.children?.some((c) => c.config.particleConfig.trail))
+      return;
+    const container = project.options?.containerTransform || {x: 0, y: 0};
+    for (const trail of this.emitter?.getTrails() || []) {
+      for (let i = 1; i < trail.points.length; i++) {
+        const a = trail.points[i - 1],
+          b = trail.points[i];
+        this.trails
+          .moveTo(a.x - container.x, a.y - container.y)
+          .lineTo(b.x - container.x, b.y - container.y)
+          .stroke({width: Math.max(0, (a.width + b.width) / 2), color: b.tint, alpha: (a.alpha + b.alpha) / 2});
+      }
+    }
+  }
+  private drawWorldGuides(): void {
+    const {options: o, scene} = this.editor.getState().project;
+    const g = this.worldGuides;
+    g.clear();
+    g.visible = scene.guides;
+    const offset = o?.containerTransform || {x: 0, y: 0};
+    g.position.set(-offset.x, -offset.y);
+    for (const plane of o?.collisionPlanes || []) {
+      const p = plane.point,
+        n = plane.normal,
+        length = Math.hypot(n.x, n.y);
+      g.moveTo(p.x - (n.y / length) * 1000, p.y + (n.x / length) * 1000)
+        .lineTo(p.x + (n.y / length) * 1000, p.y - (n.x / length) * 1000)
+        .stroke({color: 0xf49b68, width: 1 / scene.zoom, alpha: plane.enabled === false ? 0.15 : 0.7});
+    }
+    for (const [i, shape] of (o?.collisionShapes || []).entries()) {
+      const c =
+        typeof shape.center === 'function'
+          ? shape.center()
+          : 'motion' in shape && shape.motion === 'linear'
+            ? this.livePoint(shape.center, `obstacle:${i}`)
+            : shape.center;
+      if (typeof c === 'function') continue;
+      if (shape.type === 'circle') g.circle(c.x, c.y, shape.radius);
+      else
+        g.rect(c.x - shape.halfExtents.x, c.y - shape.halfExtents.y, shape.halfExtents.x * 2, shape.halfExtents.y * 2);
+      g.stroke({color: 0xf49b68, width: 1 / scene.zoom, alpha: shape.enabled === false ? 0.15 : 0.7});
+    }
+    for (const [i, area] of (o?.triggerAreas || []).entries()) {
+      const c =
+        typeof area.center === 'function' ? area.center() : this.livePoint(area.center || {x: 0, y: 0}, `area:${i}`);
+      if (typeof c === 'function') continue;
+      const source =
+        area.space === 'simulation'
+          ? o?.simulationSpace === 'world'
+            ? {x: 0, y: 0}
+            : o?.simulationSpace === 'custom'
+              ? this.livePoint(o.customTransform || {x: 0, y: 0}, 'custom')
+              : this.livePoint(o?.sourceTransform || {x: 0, y: 0}, 'source')
+          : {x: 0, y: 0};
+      const x = c.x + source.x,
+        y = c.y + source.y;
+      if (area.shape.type === 'circle') g.circle(x, y, area.shape.radius);
+      else
+        g.rect(
+          x - area.shape.halfExtents.x,
+          y - area.shape.halfExtents.y,
+          area.shape.halfExtents.x * 2,
+          area.shape.halfExtents.y * 2,
+        );
+      g.stroke({color: 0x35b9aa, width: 1 / scene.zoom, alpha: area.enabled === false ? 0.15 : 0.65});
+    }
+    for (const [i, field] of (o?.fields || []).entries()) {
+      const c =
+        typeof field.center === 'function'
+          ? field.center()
+          : this.livePoint(field.center || {x: 0, y: 0}, `field:${i}`);
+      if (typeof c === 'function') continue;
+      const source =
+        field.space === 'simulation'
+          ? o?.simulationSpace === 'world'
+            ? {x: 0, y: 0}
+            : o?.simulationSpace === 'custom'
+              ? this.livePoint(o.customTransform || {x: 0, y: 0}, 'custom')
+              : this.livePoint(o?.sourceTransform || {x: 0, y: 0}, 'source')
+          : {x: 0, y: 0};
+      if (field.radius && Number.isFinite(field.radius))
+        g.circle(c.x + source.x, c.y + source.y, field.radius).stroke({
+          color: 0x8c79e8,
+          width: 1 / scene.zoom,
+          alpha: 0.25,
+        });
+    }
   }
   private onPointerMove = (event: PointerEvent): void => {
     if (!this.app || !this.emitter || !this.editor.getState().project.scene.followPointer) return;
@@ -198,17 +354,17 @@ export class PreviewRenderer {
       x: (event.clientX - rect.left - rect.width / 2) / zoom,
       y: (event.clientY - rect.top - rect.height / 2) / zoom,
     };
-    this.emitter.config.spawnPosition = this.pointer;
+
     this.drawGuides();
   };
   private onPointerLeave = (): void => {
     this.pointer = undefined;
-    if (this.emitter)
-      this.emitter.config.spawnPosition = this.editor.getState().project.config.particleConfig.spawnPosition;
+    this.emitter?.teleport();
+    this.emitter?.teleportColliders();
     this.drawGuides();
   };
   play(): void {
-    if (this.emitter && !this.emitter.isEmitActive()) this.emitter.startEmit();
+    if (this.emitter && !this.emitter.isPlaying()) this.emitter.play();
     this.editor.patch({playing: true});
   }
   pause(): void {
@@ -216,7 +372,10 @@ export class PreviewRenderer {
   }
   restart(): void {
     this.emitter?.restart();
-    if (this.editor.getState().project.config.emitterConfig.spawnInterval === undefined) this.emitter?.emitWave();
+    const c = this.editor.getState().project.config.emitterConfig;
+    if (c.spawnInterval === undefined && c.emissionRate === undefined && !c.bursts?.length && !c.emissionPerDistance)
+      this.emitter?.emitWave();
+    this.drawTrails();
     this.elapsed = 0;
     this.accumulator = 0;
     this.report();
@@ -227,12 +386,18 @@ export class PreviewRenderer {
   }
   step(): void {
     this.pause();
+    if (this.emitter && !this.emitter.isPlaying()) this.emitter.play();
     this.emitter?.update(1000 / 60);
     this.elapsed += 1000 / 60;
+    this.drawTrails();
     this.report();
   }
   private report(fps = this.stats.getState().fps): void {
-    this.stats.patch({fps: Math.round(fps), count: this.emitter?.getParticlesCount() || 0, elapsed: this.elapsed});
+    this.stats.patch({
+      fps: Math.round(fps),
+      count: (this.emitter?.getParticlesCount() || 0) + (this.emitter?.getSubEmitterDiagnostics().particles || 0),
+      elapsed: this.elapsed,
+    });
   }
   destroy(): void {
     this.disposed = true;

@@ -1,3 +1,5 @@
+import {t} from '../i18n';
+
 import type {Preset, Project} from './types';
 
 export const PRESET_CATEGORIES = [
@@ -19,8 +21,33 @@ const groups: Record<string, string[]> = {
     'weighted-mask',
     'group-shapes',
   ],
-  emission: ['burst', 'rate-envelope', 'burst-sequence', 'random-waves', 'distance-ink', 'capacity-stream'],
-  motion: ['path', 'vortex-trails', 'swaying-snow', 'turbulent-plume', 'wind-field', 'force-well'],
+  emission: [
+    'burst',
+    'rate-envelope',
+    'burst-sequence',
+    'random-waves',
+    'distance-ink',
+    'capacity-stream',
+    'confetti-shower',
+    'electric-arc',
+  ],
+  motion: [
+    'path',
+    'vortex-trails',
+    'swaying-snow',
+    'turbulent-plume',
+    'wind-field',
+    'force-well',
+    'firefly-meadow',
+    'cherry-petals',
+    'meteor-shower',
+    'rocket-exhaust',
+    'arcane-portal',
+    'autumn-leaves',
+    'desert-sandstorm',
+    'bubble-current',
+    'spiral-galaxy',
+  ],
   curves: ['speed-reactive', 'hermite-bloom', 'paired-gradients', 'rgb-cloud'],
   interaction: [
     'bouncing-embers',
@@ -210,12 +237,13 @@ export function filterPresets(
 ): Preset[] {
   const words = search.toLowerCase().trim().split(/\s+/).filter(Boolean);
   return presets.filter((preset) => {
-    const text = [
+    const terms = [
       preset.name,
       preset.description,
       PRESET_CATEGORIES.find((c) => c.id === preset.category)?.label,
       ...preset.features.flatMap((f) => [f.label, f.description]),
-    ]
+    ];
+    const text = [...terms, ...terms.filter((term): term is string => !!term).map((term) => t(term))]
       .join(' ')
       .toLowerCase();
     return (

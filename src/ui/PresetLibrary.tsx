@@ -1,3 +1,5 @@
+import {quantity, t} from '../i18n';
+
 import React, {useMemo, useState} from 'react';
 
 import {useEditor, useStore} from '../context';
@@ -30,12 +32,12 @@ export function PresetLibrary() {
         type="button"
         className={`preset-tag ${item.label === 'Interactive' ? 'interactive' : ''}`}
         key={item.label}
-        title={`${item.description}\n${features.includes(item.label) ? 'Remove' : 'Add'} ${item.label} filter`}
-        aria-label={`Filter by ${item.label}`}
+        title={t('{0}\n{1} {2} filter', item.description, features.includes(item.label) ? 'Remove' : 'Add', item.label)}
+        aria-label={t('Filter by {0}', item.label)}
         aria-pressed={features.includes(item.label)}
         onClick={() => filterByFeature(item.label)}
       >
-        {item.label}
+        {t(item.label)}
       </button>
     );
   }
@@ -53,54 +55,58 @@ export function PresetLibrary() {
   const visible = filterPresets(PRESETS, search, category, features);
   const tagWords = tagSearch.toLowerCase().trim().split(/\s+/).filter(Boolean);
   const visibleFeatures = ALL_FEATURES.filter((feature) => {
-    const text = `${feature.label} ${feature.description}`.toLowerCase();
+    const text = `${feature.label} ${feature.description} ${t(feature.label)} ${t(feature.description)}`.toLowerCase();
     return tagWords.every((word) => text.includes(word));
   });
   return (
-    <aside className="library" aria-label="Preset library">
+    <aside className="library" aria-label={t('Preset library')}>
       <div className="panel-heading">
-        <span>EXPLORER</span>
+        <span>{t('EXPLORER')}</span>
         <span className="count-badge">{PRESETS.length}</span>
       </div>
       <div className="library-intro">
-        <h2>A spark of inspiration</h2>
-        <p>Explore effects by emitter feature.</p>
+        <h2>{t('A spark of inspiration')}</h2>
+        <p>{t('Explore effects by emitter feature.')}</p>
       </div>
       <label className="search-field">
         <Icon name="search" />
         <input
-          aria-label="Search presets"
-          placeholder="Effect or config feature…"
+          data-preset-search
+          aria-label={t('Search presets')}
+          placeholder={t('Effect or config feature…')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
         <kbd>/</kbd>
       </label>
       <div className="library-filter">
-        <label htmlFor="preset-category">Browse by feature</label>
+        <label htmlFor="preset-category">{t('Browse by feature')}</label>
         <select id="preset-category" value={category} onChange={(e) => setCategory(e.target.value)}>
-          <option value="all">All examples ({PRESETS.length})</option>
+          <option value="all">
+            {t('All examples (')}
+            {PRESETS.length})
+          </option>
           {PRESET_CATEGORIES.map((group) => (
             <option key={group.id} value={group.id}>
-              {group.label} ({PRESETS.filter((p) => p.category === group.id).length})
+              {t(group.label)} ({PRESETS.filter((p) => p.category === group.id).length})
             </option>
           ))}
         </select>
         <span className="preset-results" role="status">
-          {visible.length} examples
+          {quantity(visible.length, 'examples')}
         </span>
       </div>
       <details className="preset-tag-catalog" open>
         <summary>
-          All config features <span>({ALL_FEATURES.length})</span>
+          {t('All config features')} <span>({ALL_FEATURES.length})</span>
         </summary>
-        <p>Select tags to match all selected features.</p>
+        <p>{t('Select tags to match all selected features.')}</p>
         <div className="search-field preset-tag-search">
           <Icon name="search" />
           <input
             type="search"
-            aria-label="Search tags"
-            placeholder="Find a config feature…"
+            aria-label={t('Search tags')}
+            placeholder={t('Find a config feature…')}
             value={tagSearch}
             onChange={(event) => setTagSearch(event.target.value)}
           />
@@ -108,7 +114,7 @@ export function PresetLibrary() {
             <button
               type="button"
               className="icon-button"
-              aria-label="Clear tag search"
+              aria-label={t('Clear tag search')}
               onClick={() => setTagSearch('')}
             >
               <Icon name="close" />
@@ -116,46 +122,48 @@ export function PresetLibrary() {
           )}
         </div>
         <span className="preset-tag-results" role="status">
-          {visibleFeatures.length} of {ALL_FEATURES.length} tags
+          {visibleFeatures.length} {t('of')} {quantity(ALL_FEATURES.length, 'tags')}
         </span>
-        <div className="preset-tag-picker" role="group" aria-label="All feature tags">
+        <div className="preset-tag-picker" role="group" aria-label={t('All feature tags')}>
           {visibleFeatures.map(featureTag)}
-          {!visibleFeatures.length && <p>No tags match your search.</p>}
+          {!visibleFeatures.length && <p>{t('No tags match your search.')}</p>}
         </div>
       </details>
       {features.length > 0 && (
         <div className="preset-active-filter">
-          <span>Match all selected features:</span>
+          <span>{t('Match all selected features:')}</span>
           {features.map((feature) => (
             <button
               key={feature}
               type="button"
               className="preset-tag"
-              aria-label={`Remove feature filter ${feature}`}
+              aria-label={t('Remove feature filter {0}', feature)}
               onClick={() => setFeatures((current) => current.filter((item) => item !== feature))}
             >
-              {feature} ×
+              {t(feature)} ×
             </button>
           ))}
           <button
             type="button"
             className="text-button"
-            aria-label="Clear all feature filters"
+            aria-label={t('Clear all feature filters')}
             onClick={() => setFeatures([])}
           >
-            Clear all
+            {t('Clear all')}
           </button>
         </div>
       )}
       {selected && (
         <details className="preset-feature-guide" key={selected.id}>
-          <summary>Features in {selected.name}</summary>
-          <p>{selected.description}</p>
+          <summary>
+            {t('Features in')} {t(selected.name)}
+          </summary>
+          <p>{t(selected.description)}</p>
           <ul>
             {selected.features.map((feature) => (
               <li key={feature.label}>
                 {featureTag(feature)}
-                <span>{feature.description}</span>
+                <span>{t(feature.description)}</span>
               </li>
             ))}
           </ul>
@@ -166,9 +174,9 @@ export function PresetLibrary() {
           const members = visible.filter((p) => p.category === group.id);
           if (!members.length) return null;
           return (
-            <section className="preset-group" key={group.id} aria-label={group.label}>
+            <section className="preset-group" key={group.id} aria-label={t(group.label)}>
               <h3 className="preset-group-heading">
-                {group.label}
+                {t(group.label)}
                 <span>{members.length}</span>
               </h3>
               {members.map((preset, index) => {
@@ -185,7 +193,7 @@ export function PresetLibrary() {
                       type="button"
                       className="preset-select"
                       aria-pressed={selected?.id === preset.id}
-                      title={preset.description}
+                      title={t(preset.description)}
                       onClick={() => actions.preset(preset)}
                     >
                       <span
@@ -207,8 +215,8 @@ export function PresetLibrary() {
                         ))}
                       </span>
                       <span className="preset-info">
-                        <strong>{preset.name}</strong>
-                        <small>{preset.description}</small>
+                        <strong>{t(preset.name)}</strong>
+                        <small>{t(preset.description)}</small>
                       </span>
                       <span className="preset-arrow" aria-hidden="true">
                         ↗
@@ -220,11 +228,11 @@ export function PresetLibrary() {
                         <button
                           type="button"
                           className="preset-tag more"
-                          aria-label={`${expanded ? 'Hide' : 'Show all'} features in ${preset.name}`}
+                          aria-label={t('{0} features in {1}', expanded ? 'Hide' : 'Show all', preset.name)}
                           aria-expanded={expanded}
                           onClick={() => setExpandedPreset(expanded ? null : preset.id)}
                         >
-                          {expanded ? 'Less' : `+${orderedFeatures.length - limit}`}
+                          {t(expanded ? 'Less' : `+${orderedFeatures.length - limit}`)}
                         </button>
                       )}
                     </div>
@@ -236,7 +244,7 @@ export function PresetLibrary() {
         })}
         {!visible.length && (
           <div className="preset-empty">
-            <p>No examples match these filters.</p>
+            <p>{t('No examples match these filters.')}</p>
             <button
               className="text-button"
               onClick={() => {
@@ -245,14 +253,14 @@ export function PresetLibrary() {
                 setFeatures([]);
               }}
             >
-              Clear filters
+              {t('Clear filters')}
             </button>
           </div>
         )}
       </div>
       <div className="library-bottom">
         <button className="text-button" onClick={() => store.patch({modal: 'config'})}>
-          Explore the configuration ↗
+          {t('Explore the configuration ↗')}
         </button>
       </div>
     </aside>

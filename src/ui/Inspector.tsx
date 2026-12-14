@@ -1,3 +1,5 @@
+import {setLocale, t, useLocale} from '../i18n';
+
 import React from 'react';
 
 import type {NumberCurveConfig} from 'particle-flux';
@@ -32,17 +34,22 @@ export function Inspector() {
   return (
     <aside className="inspector">
       <div className="panel-heading">
-        <span>INSPECTOR</span>
-        <span className="muted">Live editing</span>
+        <span>{t('INSPECTOR')}</span>
+        <span className="muted">{t('Live editing')}</span>
       </div>
-      <div className="inspector-tabs" role="tablist" aria-label="Inspector">
-        {tabs.map((t) => (
-          <button role="tab" aria-selected={tab === t.value} key={t.value} onClick={() => store.patch({tab: t.value})}>
-            {t.label}
+      <div className="inspector-tabs" role="tablist" aria-label={t('Inspector')}>
+        {tabs.map((item) => (
+          <button
+            role="tab"
+            aria-selected={tab === item.value}
+            key={item.value}
+            onClick={() => store.patch({tab: item.value})}
+          >
+            {t(item.label)}
           </button>
         ))}
       </div>
-      <div className="inspector-content" role="tabpanel" aria-label={`${tab} settings`} key={tab}>
+      <div className="inspector-content" role="tabpanel" aria-label={t('{0} settings', tab)} key={tab}>
         {tab === 'motion' ? (
           <MotionInspector />
         ) : tab === 'world' ? (
@@ -77,8 +84,8 @@ function EmitterInspector() {
   return (
     <>
       <div className="inspector-intro">
-        <h2>Emission</h2>
-        <p>Control how particles are born.</p>
+        <h2>{t('Emission')}</h2>
+        <p>{t('Control how particles are born.')}</p>
       </div>
       <Section title="Schedule">
         <Select
@@ -146,7 +153,7 @@ function EmitterInspector() {
           onChange={(autoStart) => actions.emitter({autoStart})}
         />
         <p className="help">
-          Manual effects emit with the Burst button. Auto start is preserved in the exported configuration.
+          {t('Manual effects emit with the Burst button. Auto start is preserved in the exported configuration.')}
         </p>
       </Section>
       <Section title="Population">
@@ -182,8 +189,9 @@ function EmitterInspector() {
       </Section>
       <div className="panel-padding">
         <p className="help">
-          Rate emission replaces interval waves. Cycles require a finite, positive duration. Distance emission uses the
-          moving source in the World panel.
+          {t(
+            'Rate emission replaces interval waves. Cycles require a finite, positive duration. Distance emission uses the moving source in the World panel.',
+          )}
         </p>
       </div>
       <FeatureFields
@@ -216,8 +224,8 @@ function ParticleInspector() {
   return (
     <>
       <div className="inspector-intro">
-        <h2>Particle behavior</h2>
-        <p>Shape each moment of a particle’s life.</p>
+        <h2>{t('Particle behavior')}</h2>
+        <p>{t('Shape each moment of a particle’s life.')}</p>
       </div>
       <Section
         title="Lifetime"
@@ -304,7 +312,7 @@ function ParticleInspector() {
         {c.scale &&
           ('x' in c.scale ? (
             <>
-              <div className="subheading">X AXIS</div>
+              <div className="subheading">{t('X AXIS')}</div>
               <CurveEditor
                 value={c.scale.x}
                 onChange={(x) =>
@@ -316,7 +324,7 @@ function ParticleInspector() {
                   })
                 }
               />
-              <div className="subheading">Y AXIS</div>
+              <div className="subheading">{t('Y AXIS')}</div>
               <CurveEditor
                 value={c.scale.y}
                 onChange={(y) =>
@@ -347,8 +355,9 @@ function ParticleInspector() {
       />
       <div className="panel-padding">
         <p className="help">
-          Wave paths override gravity and cannot combine with velocity, forces, orbital motion or collisions. Motion
-          settings use units per second.
+          {t(
+            'Wave paths override gravity and cannot combine with velocity, forces, orbital motion or collisions. Motion settings use units per second.',
+          )}
         </p>
       </div>
     </>
@@ -362,8 +371,8 @@ function ShapeInspector() {
   return (
     <>
       <div className="inspector-intro">
-        <h2>Spawn geometry</h2>
-        <p>Define where each particle begins.</p>
+        <h2>{t('Spawn geometry')}</h2>
+        <p>{t('Define where each particle begins.')}</p>
       </div>
       <Section title="Origin">
         <div className="field-grid">
@@ -379,7 +388,7 @@ function ShapeInspector() {
           />
         </div>
         <p className="help">
-          Preview coordinates are relative to the canvas center. Exported coordinates keep these exact values.
+          {t('Preview coordinates are relative to the canvas center. Exported coordinates keep these exact values.')}
         </p>
         <Toggle label="Show spawn guides" checked={scene.guides} onChange={(guides) => actions.scene({guides})} />
         <Toggle
@@ -396,8 +405,9 @@ function ShapeInspector() {
       />
       <div className="panel-padding">
         <p className="help">
-          Traversal supports a single Torus or Chain without group waves. Shape direction uses outward/inward for Torus
-          and tangent/normal for Chain. Mask points support individual weights.
+          {t(
+            'Traversal supports a single Torus or Chain without group waves. Shape direction uses outward/inward for Torus and tangent/normal for Chain. Mask points support individual weights.',
+          )}
         </p>
       </div>
     </>
@@ -410,28 +420,28 @@ function TextureInspector() {
   return (
     <>
       <div className="inspector-intro">
-        <h2>Texture library</h2>
-        <p>Choose one or mix several particle views.</p>
+        <h2>{t('Texture library')}</h2>
+        <p>{t('Choose one or mix several particle views.')}</p>
       </div>
       <div className="panel-padding">
         <div className="texture-grid">
-          {[...TEXTURES, ...custom].map((t) => (
+          {[...TEXTURES, ...custom].map((texture) => (
             <button
-              className={`texture-card ${textures.some((s) => s.id === t.id) ? 'selected' : ''}`}
-              key={t.id}
-              aria-pressed={textures.some((s) => s.id === t.id)}
-              onClick={() => actions.texture(t)}
+              className={`texture-card ${textures.some((s) => s.id === texture.id) ? 'selected' : ''}`}
+              key={texture.id}
+              aria-pressed={textures.some((s) => s.id === texture.id)}
+              onClick={() => actions.texture(texture)}
             >
               <div>
-                <img src={t.url} alt="" />
-                {textures.some((s) => s.id === t.id) && <b>✓</b>}
+                <img src={texture.url} alt="" />
+                {textures.some((s) => s.id === texture.id) && <b>✓</b>}
               </div>
-              <span>{t.name}</span>
+              <span>{TEXTURES.some((builtin) => builtin.id === texture.id) ? t(texture.name) : texture.name}</span>
             </button>
           ))}
         </div>
         <label className="button upload-button">
-          ↑ Upload texture
+          {t('↑ Upload texture')}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -443,8 +453,9 @@ function TextureInspector() {
           />
         </label>
         <p className="help">
-          PNG, JPEG or WebP · up to 4 MB. Selected textures are embedded in project exports. Configuration exports
-          contain emitter settings only.
+          {t(
+            'PNG, JPEG or WebP · up to 4 MB. Selected textures are embedded in project exports. Configuration exports contain emitter settings only.',
+          )}
         </p>
       </div>
       <Section title="Rendering">
@@ -459,14 +470,15 @@ function TextureInspector() {
   );
 }
 function SceneInspector() {
+  const locale = useLocale();
   const {store, actions} = useEditor();
   const {project, storage} = useStore(store);
   const s = project.scene;
   return (
     <>
       <div className="inspector-intro">
-        <h2>Preview scene</h2>
-        <p>Set the stage for your effect.</p>
+        <h2>{t('Preview scene')}</h2>
+        <p>{t('Set the stage for your effect.')}</p>
       </div>
       <Section title="Canvas">
         <ColorField
@@ -521,8 +533,9 @@ function SceneInspector() {
           onChange={(pointerTarget) => actions.scene({pointerTarget})}
         />
         <p className="help">
-          Move across the preview. Moving obstacles need Motion → Linear in World. Leaving the preview restores the
-          saved position.
+          {t(
+            'Move across the preview. Moving obstacles need Motion → Linear in World. Leaving the preview restores the saved position.',
+          )}
         </p>
       </Section>
       <Section title="Simulation">
@@ -544,20 +557,26 @@ function SceneInspector() {
           }}
         />
         <p className="help">
-          Fixed 60 Hz simulation. Restart replays the same random sequence for the same settings and commands.
+          {t('Fixed 60 Hz simulation. Restart replays the same random sequence for the same settings and commands.')}
         </p>
       </Section>
       <Section title="Workspace">
+        <Toggle
+          label="Russian language"
+          checked={locale === 'ru'}
+          onChange={(enabled) => setLocale(enabled ? 'ru' : 'en')}
+        />
         <Toggle label="Save in this browser" checked={storage} onChange={(v) => actions.autosave(v)} />
         <button className="button full-width" onClick={() => actions.export(true)}>
-          ↓ Export complete project
+          {t('↓ Export complete project')}
         </button>
         <button className="text-button" onClick={() => actions.reset()}>
-          Reset to Violet nebula
+          {t('Reset to Violet nebula')}
         </button>
         <p className="help">
-          Scene settings are preview-only. Use a project export to save textures, seed and scene alongside the emitter
-          configuration.
+          {t(
+            'Scene settings are preview-only. Use a project export to save textures, seed and scene alongside the emitter configuration.',
+          )}
         </p>
       </Section>
     </>
@@ -570,8 +589,8 @@ function MotionInspector() {
   return (
     <>
       <div className="inspector-intro">
-        <h2>Motion & dynamics</h2>
-        <p>Velocity, forces, turbulence and speed-driven appearance.</p>
+        <h2>{t('Motion & dynamics')}</h2>
+        <p>{t('Velocity, forces, turbulence and speed-driven appearance.')}</p>
       </div>
       <FeatureFields
         fields={{...motionFields, collision: particleFields.collision, trail: particleFields.trail}}
@@ -580,8 +599,9 @@ function MotionInspector() {
       />
       <div className="panel-padding">
         <p className="help">
-          Collisions require World simulation space and obstacles. Trails render automatically. Inherit velocity and
-          lifetime by speed use the source transform, including Follow pointer.
+          {t(
+            'Collisions require World simulation space and obstacles. Trails render automatically. Inherit velocity and lifetime by speed use the source transform, including Follow pointer.',
+          )}
         </p>
       </div>
     </>
@@ -593,14 +613,15 @@ function WorldInspector() {
   return (
     <>
       <div className="inspector-intro">
-        <h2>Simulation world</h2>
-        <p>Source space, fields, obstacles and child effects.</p>
+        <h2>{t('Simulation world')}</h2>
+        <p>{t('Source space, fields, obstacles and child effects.')}</p>
       </div>
       <FeatureFields fields={worldFields} value={p.options || {}} onChange={(options) => actions.options(options)} />
       <div className="panel-padding">
         <p className="help">
-          World settings are saved with the complete project. Sub emitters use the selected textures; enter/exit rules
-          need an area ID. Custom space requires a custom transform.
+          {t(
+            'World settings are saved with the complete project. Sub emitters use the selected textures; enter/exit rules need an area ID. Custom space requires a custom transform.',
+          )}
         </p>
       </div>
     </>

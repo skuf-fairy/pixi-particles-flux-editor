@@ -1,3 +1,5 @@
+import {t} from '../i18n';
+
 import React, {useEffect, useRef, useState} from 'react';
 
 import {useEditor, useStore} from '../context';
@@ -55,9 +57,9 @@ export function ConfigDialog() {
         <div className="dialog-header">
           <div>
             <span className="eyebrow">PARTICLE-FLUX 3.0.0</span>
-            <h2 id="config-title">Your effect, as code.</h2>
+            <h2 id="config-title">{t('Your effect, as code.')}</h2>
           </div>
-          <button className="icon-button" ref={close} onClick={dismiss} aria-label="Close configuration">
+          <button className="icon-button" ref={close} onClick={dismiss} aria-label={t('Close configuration')}>
             <Icon name="close" />
           </button>
         </div>
@@ -70,7 +72,7 @@ export function ConfigDialog() {
                 setText(actions.config.stringifyConfig(state.project.config));
               }}
             >
-              Emitter config
+              {t('Emitter config')}
             </button>
             <button
               aria-pressed={mode === 'project'}
@@ -79,33 +81,34 @@ export function ConfigDialog() {
                 setText(actions.config.stringify(state.project));
               }}
             >
-              Complete project
+              {t('Complete project')}
             </button>
           </div>
-          <span className="muted">JSON · editable</span>
+          <span className="muted">{t('JSON · editable')}</span>
         </div>
         <textarea
           className="json-editor"
-          aria-label="Configuration JSON"
+          aria-label={t('Configuration JSON')}
           spellCheck={false}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
         <p className="help dialog-help">
-          Apply validates before changing your effect. Complete project includes world settings and child effects.
-          Infinite cycles use “Infinity”; import restores the numeric value.
+          {t(
+            'Apply validates before changing your effect. Complete project includes world settings and child effects. Infinite cycles use “Infinity”; import restores the numeric value.',
+          )}
         </p>
         {state.error && (
           <div role="alert" className="dialog-error">
-            {state.error}
+            {t(state.error)}
           </div>
         )}
         <div className="dialog-footer">
           <button className="button" onClick={() => void actions.copy()}>
-            Copy config
+            {t('Copy config')}
           </button>
           <button className="button" onClick={() => actions.export(mode === 'project')}>
-            <Icon name="download" /> Export {mode}
+            <Icon name="download" /> {t('Export')} {t(mode)}
           </button>
           <button
             className="button primary"
@@ -113,7 +116,7 @@ export function ConfigDialog() {
               if (actions.import(text)) dismiss();
             }}
           >
-            Apply JSON
+            {t('Apply JSON')}
           </button>
         </div>
       </div>

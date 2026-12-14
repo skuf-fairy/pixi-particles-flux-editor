@@ -1,3 +1,5 @@
+import {t} from '../i18n';
+
 import React from 'react';
 
 import {EASING_FUNCTIONS, EASING_NAME_LIST} from 'particle-flux';
@@ -87,7 +89,7 @@ export function CurveEditor({
           }}
         />
       ) : (
-        <svg className="curve-chart" viewBox="0 0 290 70" role="img" aria-label="Value over particle lifetime">
+        <svg className="curve-chart" viewBox="0 0 290 70" role="img" aria-label={t('Value over particle lifetime')}>
           <path d="M10 10H280M10 34H280M10 58H280M10 10V58M145 10V58M280 10V58" className="chart-grid" />
           <polyline points={points} fill="none" stroke="currentColor" strokeWidth="2" />
           {keys.map((k, i) => (
@@ -96,15 +98,15 @@ export function CurveEditor({
         </svg>
       )}
       <div className="chart-labels">
-        <span>Birth · 0%</span>
-        <span>Lifetime · 100%</span>
+        <span>{t('Birth · 0%')}</span>
+        <span>{t('Lifetime · 100%')}</span>
       </div>
       <div className="keyframe-head">
         <span className="field-label">
-          TIME % <SettingHelp label="Keyframe time" />
+          {t('TIME %')} <SettingHelp label="Keyframe time" />
         </span>
         <span className="field-label">
-          VALUE <SettingHelp label={color ? 'Keyframe color' : 'Keyframe value'} />
+          {t('VALUE')} <SettingHelp label={color ? 'Keyframe color' : 'Keyframe value'} />
         </span>
         <span />
       </div>
@@ -133,7 +135,7 @@ export function CurveEditor({
           )}
           <button
             className="icon-button remove-key"
-            aria-label={`Remove key ${index + 1}`}
+            aria-label={t('Remove key {0}', index + 1)}
             disabled={keys.length === 1}
             onClick={() => onChange({...value, keys: keys.filter((_, i) => i !== index)} as Curve)}
           >
@@ -158,7 +160,7 @@ export function CurveEditor({
           </div>
         ))}
       <button className="add-button" onClick={add} disabled={keys.length >= 101}>
-        + Add keyframe
+        {t('+ Add keyframe')}
       </button>
       <Select
         label="Easing"
@@ -197,7 +199,7 @@ export function CurveEditor({
           />
           {value.randomBetween && (
             <div className="secondary-curve">
-              <div className="subheading">SECOND BOUNDARY</div>
+              <div className="subheading">{t('SECOND BOUNDARY')}</div>
               <CurveEditor
                 boundary
                 color={color}

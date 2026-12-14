@@ -1,0 +1,298 @@
+import type {NumberCurveConfig, ParticleEmitterConfig} from 'particle-flux';
+
+import type {Preset, SceneSettings, TextureAsset} from './types';
+
+const curve = (start: number, end = start): NumberCurveConfig => ({
+  keys: [
+    {lifePercent: 0, value: start},
+    {lifePercent: 100, value: end},
+  ],
+});
+const fade: NumberCurveConfig = {
+  keys: [
+    {lifePercent: 0, value: 0},
+    {lifePercent: 12, value: 0.9},
+    {lifePercent: 70, value: 0.8},
+    {lifePercent: 100, value: 0},
+  ],
+};
+
+export function atmospherePresets(
+  textures: TextureAsset[],
+  scene: SceneSettings,
+): Omit<Preset, 'category' | 'features'>[] {
+  function effect(
+    id: string,
+    name: string,
+    description: string,
+    color: string,
+    texture: string,
+    particle: ParticleEmitterConfig['particleConfig'],
+    emitter: ParticleEmitterConfig['emitterConfig'] = {emissionRate: 30},
+    settings: Partial<SceneSettings> = {},
+  ): Omit<Preset, 'category' | 'features'> {
+    return {
+      id,
+      name,
+      description,
+      color,
+      project: {
+        version: 3,
+        name,
+        textures: [textures.find((t) => t.id === texture)!],
+        scene: {...scene, ...settings},
+        config: {
+          emitterConfig: {maxParticles: 350, ...emitter},
+          particleConfig: {
+            lifeTime: {min: 2200, max: 3200},
+            scale: curve(0.12, 0.03),
+            alpha: fade,
+            color: [color],
+            ...particle,
+          },
+        },
+      },
+    };
+  }
+
+  return [
+    effect(
+      'confetti-shower',
+      'Confetti shower',
+      'Repeating party bursts with colorful tumbling paper.',
+      '#f472b6',
+      'dot',
+      {
+        direction: {minAngle: 225, maxAngle: 315},
+        speed: curve(260, 45),
+        gravity: curve(190),
+        rotationSpeed: {min: -300, max: 300},
+        scale: {x: curve(0.16, 0.1), y: curve(0.06, 0.04)},
+        color: ['#f472b6', '#38bdf8', '#facc15', '#4ade80', '#c084fc'],
+      },
+      {emissionDuration: 2600, emissionCycles: Infinity, bursts: [{time: 0, count: 85}]},
+      {blend: 'normal'},
+    ),
+    effect(
+      'firefly-meadow',
+      'Firefly meadow',
+      'Warm blinking lights wander slowly through the dark.',
+      '#bef264',
+      'glow',
+      {
+        lifeTime: {min: 4000, max: 6500},
+        spawnShape: {shape: {type: 'Rectangle', x: -220, y: -100, width: 440, height: 220}},
+        direction: {minAngle: 0, maxAngle: 360},
+        speed: curve(12, 5),
+        noise: {strength: 18, frequency: 0.015, scrollSpeed: 0.4, seed: 17},
+        oscillation: {alpha: {amplitude: 0.35, frequency: {min: 0.5, max: 1.2}, phase: {min: 0, max: 360}}},
+        alpha: curve(0.6, 0),
+        scale: curve(0.06, 0.025),
+        color: ['#bef264', '#fef08a', '#a3e635'],
+      },
+      {emissionRate: 12},
+    ),
+    effect(
+      'cherry-petals',
+      'Cherry blossom',
+      'Pink petals drift sideways and flutter on their way down.',
+      '#f9a8d4',
+      'dot',
+      {
+        lifeTime: {min: 4500, max: 6000},
+        spawnShape: {shape: {type: 'Rectangle', x: -280, y: -210, width: 500, height: 15}},
+        velocity: {x: 24, y: 58},
+        oscillation: {velocity: {x: {amplitude: 26, frequency: {min: 0.3, max: 0.7}, phase: {min: 0, max: 360}}}},
+        rotationSpeed: {min: -100, max: 100},
+        scale: {x: curve(0.12, 0.08), y: curve(0.055, 0.03)},
+        color: ['#fbcfe8', '#f9a8d4', '#f472b6'],
+      },
+      {emissionRate: 20},
+      {blend: 'normal'},
+    ),
+    effect(
+      'meteor-shower',
+      'Meteor shower',
+      'Fast diagonal meteors leave long icy trails.',
+      '#7dd3fc',
+      'glow',
+      {
+        lifeTime: {min: 1000, max: 1600},
+        spawnShape: {shape: {type: 'Rectangle', x: -240, y: -220, width: 450, height: 20}},
+        direction: {minAngle: 42, maxAngle: 52},
+        speed: curve(390, 280),
+        scale: curve(0.09, 0),
+        color: {
+          keys: [
+            {lifePercent: 0, value: '#ffffff'},
+            {lifePercent: 100, value: '#38bdf8'},
+          ],
+        },
+        trail: {duration: 380, maxPoints: 48, width: 2, persistAfterDeath: true},
+      },
+      {emissionRate: 7},
+    ),
+    effect(
+      'rocket-exhaust',
+      'Rocket exhaust',
+      'A tight blue jet expands and cools behind the nozzle.',
+      '#38bdf8',
+      'flame',
+      {
+        lifeTime: {min: 450, max: 800},
+        spawnShape: {shape: {type: 'Rectangle', x: -8, y: 0, width: 16, height: 3}},
+        direction: {minAngle: 82, maxAngle: 98, isRotateByDirection: true},
+        speed: curve(340, 90),
+        noise: {strength: 20, frequency: 0.03},
+        scale: {x: curve(0.045, 0.13), y: curve(0.1, 0.025)},
+        color: {
+          keys: [
+            {lifePercent: 0, value: '#ffffff'},
+            {lifePercent: 35, value: '#67e8f9'},
+            {lifePercent: 100, value: '#4f46e5'},
+          ],
+        },
+      },
+      {emissionRate: 100},
+    ),
+    effect(
+      'arcane-portal',
+      'Arcane portal',
+      'A violet ring spins inward with glowing circular trails.',
+      '#c084fc',
+      'spark',
+      {
+        lifeTime: {min: 1800, max: 2500},
+        spawnShape: {shape: {type: 'Torus', x: 0, y: 0, innerRadius: 115, outerRadius: 125}},
+        orbital: {angularVelocity: 100, radialVelocity: -14},
+        scale: curve(0.1, 0),
+        color: ['#e9d5ff', '#c084fc', '#818cf8'],
+        trail: {duration: 350, maxPoints: 36, width: 1.3},
+      },
+      {emissionRate: 55},
+    ),
+    effect(
+      'healing-aura',
+      'Healing aura',
+      'Mint sparkles rise from a wide pool of restorative light.',
+      '#6ee7b7',
+      'spark',
+      {
+        lifeTime: {min: 1800, max: 3000},
+        spawnShape: {shape: {type: 'Rectangle', x: -110, y: 100, width: 220, height: 18}},
+        direction: {minAngle: 258, maxAngle: 282},
+        speed: curve(45, 85),
+        oscillation: {velocity: {x: {amplitude: 16, frequency: 0.8, phase: {min: 0, max: 360}}}},
+        rotationSpeed: {min: -45, max: 45},
+        scale: curve(0.12, 0.015),
+        color: ['#d1fae5', '#6ee7b7', '#34d399'],
+      },
+    ),
+    effect(
+      'autumn-leaves',
+      'Autumn leaves',
+      'Copper and gold leaves tumble in a gentle crosswind.',
+      '#f59e0b',
+      'star',
+      {
+        lifeTime: {min: 4000, max: 5500},
+        spawnShape: {shape: {type: 'Rectangle', x: -250, y: -210, width: 440, height: 12}},
+        velocity: {x: 28, y: 65},
+        oscillation: {velocity: {x: {amplitude: 40, frequency: {min: 0.25, max: 0.6}, phase: {min: 0, max: 360}}}},
+        rotationSpeed: {min: -140, max: 140},
+        scale: {x: curve(0.16, 0.1), y: curve(0.09, 0.05)},
+        color: ['#fbbf24', '#ea580c', '#b45309', '#dc2626'],
+      },
+      {emissionRate: 16},
+      {blend: 'normal'},
+    ),
+    effect(
+      'desert-sandstorm',
+      'Desert sandstorm',
+      'Fine golden dust sweeps across the scene in turbulent gusts.',
+      '#d6b47a',
+      'dot',
+      {
+        lifeTime: {min: 2200, max: 3000},
+        spawnShape: {shape: {type: 'Rectangle', x: -290, y: -160, width: 20, height: 320}},
+        velocity: {x: 180, y: -8},
+        noise: {strength: {x: 25, y: 70}, frequency: 0.012, scrollSpeed: 0.8, seed: 29},
+        scale: curve(0.025, 0.012),
+        color: ['#fde68a', '#d6b47a', '#b08968'],
+      },
+      {emissionRate: 100},
+      {blend: 'normal'},
+    ),
+    effect(
+      'bubble-current',
+      'Bubble current',
+      'A sideways stream of bubbles follows a rolling underwater wave.',
+      '#22d3ee',
+      'bubble',
+      {
+        lifeTime: {min: 2800, max: 3600},
+        spawnShape: {shape: {type: 'Rectangle', x: -230, y: -35, width: 8, height: 70}},
+        direction: {angle: 0},
+        speed: curve(105, 145),
+        path: {type: 'wave', amplitude: 38, wavelength: 160},
+        scale: curve(0.06, 0.2),
+        color: ['#a5f3fc', '#67e8f9', '#22d3ee'],
+      },
+      {emissionRate: 18},
+      {blend: 'normal'},
+    ),
+    effect(
+      'electric-arc',
+      'Electric arc',
+      'Flickering cyan sparks trace a jagged electrical discharge.',
+      '#67e8f9',
+      'glow',
+      {
+        lifeTime: {min: 160, max: 320},
+        spawnShape: {
+          shape: {
+            type: 'Chain',
+            chain: [
+              {x: -180, y: 0},
+              {x: -95, y: -40},
+              {x: -35, y: 30},
+              {x: 40, y: -30},
+              {x: 105, y: 35},
+              {x: 180, y: 0},
+            ],
+          },
+        },
+        direction: {fromShape: 'tangent', spreadAngle: 15},
+        speed: curve(140, 30),
+        noise: {strength: 250, frequency: 0.06, scrollSpeed: 2, seed: 71},
+        alpha: curve(1, 0),
+        scale: curve(0.055, 0),
+        color: ['#ffffff', '#67e8f9', '#818cf8'],
+        trail: {duration: 140, maxPoints: 18, width: 1.2},
+      },
+      {spawnInterval: {min: 45, max: 160}, particlesPerWave: 28},
+    ),
+    effect(
+      'spiral-galaxy',
+      'Spiral galaxy',
+      'Warm stars spiral outward through a cool galactic halo.',
+      '#a5b4fc',
+      'glow',
+      {
+        lifeTime: {min: 4000, max: 5500},
+        spawnShape: {shape: {type: 'Torus', x: 0, y: 0, innerRadius: 15, outerRadius: 35}},
+        orbital: {angularVelocity: 65, radialVelocity: 28},
+        scale: curve(0.065, 0.015),
+        color: {
+          keys: [
+            {lifePercent: 0, value: '#fef3c7'},
+            {lifePercent: 35, value: '#f9a8d4'},
+            {lifePercent: 100, value: '#6366f1'},
+          ],
+        },
+        trail: {duration: 220, maxPoints: 24, width: 0.7},
+      },
+      {emissionRate: 50},
+    ),
+  ];
+}

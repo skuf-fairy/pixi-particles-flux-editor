@@ -1,3 +1,5 @@
+import {t} from '../i18n';
+
 import React from 'react';
 
 import {EASING_NAME_LIST} from 'particle-flux';
@@ -661,7 +663,7 @@ export function FeatureField({
           value={value ?? schema.initial}
           onChange={onChange}
         />
-        {schema.hint && <p className="help">{schema.hint}</p>}
+        {schema.hint && <p className="help">{t(schema.hint)}</p>}
       </Section>
     );
   if (schema.kind === 'number')
@@ -728,7 +730,7 @@ export function FeatureField({
             onChange={(next) => onChange(value.map((v: any, j: number) => (j === i ? next : v)))}
           />
           <button className="text-button danger" onClick={() => onChange(value.filter((_: any, j: number) => i !== j))}>
-            Remove {label.toLowerCase()} {i + 1}
+            {t('Remove')} {t(label).toLowerCase()} {i + 1}
           </button>
         </Section>
       ))}
@@ -756,7 +758,7 @@ export function FeatureField({
           onChange([...value, item]);
         }}
       >
-        + Add {label.toLowerCase()}
+        {t('+ Add')} {t(label).toLowerCase()}
       </button>
     </div>
   );

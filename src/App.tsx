@@ -1,3 +1,5 @@
+import {quantity, t, useLocale} from './i18n';
+
 import React, {useEffect, useRef, useState} from 'react';
 
 import {EditorProvider, createEditor, useEditor, useStore} from './context';
@@ -8,6 +10,19 @@ import {Inspector} from './ui/Inspector';
 import {PresetLibrary} from './ui/PresetLibrary';
 
 export function App() {
+  const locale = useLocale();
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = t('Flux Studio — Particle Editor');
+    document
+      .querySelector('meta[name="description"]')
+      ?.setAttribute(
+        'content',
+        t(
+          'A visual particle-flux 2.0.0 playground. Design particle effects with live PixiJS previews, lifetime curves and portable JSON configurations.',
+        ),
+      );
+  }, [locale]);
   const [editor] = useState(createEditor);
   useEffect(() => {
     editor.actions.initialize();
@@ -41,7 +56,7 @@ function Workspace() {
       } else if (event.key.toLowerCase() === 'r') preview.restart();
       else if (event.key === '/') {
         event.preventDefault();
-        document.querySelector<HTMLInputElement>('[aria-label="Search presets"]')?.focus();
+        document.querySelector<HTMLInputElement>('[data-preset-search]')?.focus();
       }
     }
     window.addEventListener('keydown', keydown);
@@ -55,7 +70,7 @@ function Workspace() {
   return (
     <div className="studio">
       <header className="topbar">
-        <a className="brand" href="#" onClick={(e) => e.preventDefault()} aria-label="Particle Flux Studio">
+        <a className="brand" href="#" onClick={(e) => e.preventDefault()} aria-label={t('Particle Flux Studio')}>
           <span className="brand-symbol">
             <Icon name="burst" />
           </span>
@@ -74,14 +89,14 @@ function Workspace() {
           />
           <span className="save-status">
             <i />
-            {storage ? 'Autosave on' : 'Local save off'}
+            {t(storage ? 'Autosave on' : 'Local save off')}
           </span>
         </div>
         <div className="header-actions">
           <button
             className="icon-button"
-            title="Undo (Ctrl+Z)"
-            aria-label="Undo"
+            title={t('Undo (Ctrl+Z)')}
+            aria-label={t('Undo')}
             disabled={!canUndo}
             onClick={() => actions.undo()}
           >
@@ -89,8 +104,8 @@ function Workspace() {
           </button>
           <button
             className="icon-button"
-            title="Redo (Ctrl+Shift+Z)"
-            aria-label="Redo"
+            title={t('Redo (Ctrl+Shift+Z)')}
+            aria-label={t('Redo')}
             disabled={!canRedo}
             onClick={() => actions.redo()}
           >
@@ -99,20 +114,20 @@ function Workspace() {
           <span className="header-divider" />
           <button
             className="button subtle"
-            aria-label="Import configuration or project"
-            title="Import configuration or project"
+            aria-label={t('Import configuration or project')}
+            title={t('Import configuration or project')}
             onClick={() => upload.current?.click()}
           >
             <Icon name="upload" />
-            <span>Import</span>
+            <span>{t('Import')}</span>
           </button>
           <button className="button" onClick={() => store.patch({modal: 'config', error: ''})}>
             <Icon name="code" />
-            <span>Config</span>
+            <span>{t('Config')}</span>
           </button>
           <button className="button primary" onClick={() => actions.export()}>
             <Icon name="download" />
-            <span>Export JSON</span>
+            <span>{t('Export JSON')}</span>
           </button>
         </div>
         <input
@@ -120,7 +135,7 @@ function Workspace() {
           type="file"
           ref={upload}
           accept=".json,application/json"
-          aria-label="Import configuration or project"
+          aria-label={t('Import configuration or project')}
           onChange={async (e) => {
             const file = e.target.files?.[0];
             e.target.value = '';
@@ -139,25 +154,26 @@ function Workspace() {
         <main className="main-panel">
           <div className="canvas-heading">
             <div>
-              <span className="eyebrow">WORKSPACE</span>
+              <span className="eyebrow">{t('WORKSPACE')}</span>
               <h1>
-                Make a little magic<span>.</span>
+                {t('Make a little magic')}
+                <span>.</span>
               </h1>
             </div>
             <span className="engine-tag">
-              <i /> particle-flux 3.0.0
+              <i /> {t('particle-flux 3.0.0')}
             </span>
           </div>
           <div className="viewport-shell">
             <div className="viewport-toolbar">
               <span className="viewport-label">
-                <i /> LIVE PREVIEW
+                <i /> {t('LIVE PREVIEW')}
               </span>
               <div>
                 <button
                   className={`icon-button ${project.scene.grid ? 'active' : ''}`}
-                  aria-label="Toggle grid"
-                  title="Grid"
+                  aria-label={t('Toggle grid')}
+                  title={t('Grid')}
                   aria-pressed={project.scene.grid}
                   onClick={() => actions.scene({grid: !project.scene.grid})}
                 >
@@ -165,15 +181,15 @@ function Workspace() {
                 </button>
                 <button
                   className={`icon-button ${project.scene.guides ? 'active' : ''}`}
-                  aria-label="Toggle guides"
-                  title="Spawn guides"
+                  aria-label={t('Toggle guides')}
+                  title={t('Spawn guides')}
                   aria-pressed={project.scene.guides}
                   onClick={() => actions.scene({guides: !project.scene.guides})}
                 >
                   <Icon name="target" />
                 </button>
                 <select
-                  aria-label="Preview zoom"
+                  aria-label={t('Preview zoom')}
                   value={project.scene.zoom}
                   onChange={(e) => actions.scene({zoom: Number(e.target.value)})}
                 >
@@ -190,9 +206,11 @@ function Workspace() {
             <PreviewCanvas />
             <div className="viewport-caption">
               <span>
-                {project.scene.followPointer
-                  ? 'Move your pointer to control the selected target'
-                  : 'Origin at center · coordinates in pixels'}
+                {t(
+                  project.scene.followPointer
+                    ? 'Move your pointer to control the selected target'
+                    : 'Origin at center · coordinates in pixels',
+                )}
               </span>
               <span>PIXI JS / WEBGL</span>
             </div>
@@ -201,36 +219,36 @@ function Workspace() {
             <div className="playback-buttons">
               <button
                 className="icon-button"
-                aria-label="Restart"
-                title="Restart (R)"
+                aria-label={t('Restart')}
+                title={t('Restart (R)')}
                 onClick={() => preview.restart()}
               >
                 <Icon name="restart" />
               </button>
               <button
                 className="play-button"
-                aria-label={playing ? 'Pause' : 'Play'}
-                title="Play / pause (Space)"
+                aria-label={t(playing ? 'Pause' : 'Play')}
+                title={t('Play / pause (Space)')}
                 onClick={() => (playing ? preview.pause() : preview.play())}
               >
                 <Icon name={playing ? 'pause' : 'play'} />
               </button>
               <button
                 className="icon-button"
-                aria-label="Step one frame"
-                title="Step one frame"
+                aria-label={t('Step one frame')}
+                title={t('Step one frame')}
                 onClick={() => preview.step()}
               >
                 <Icon name="step" />
               </button>
               <div className="header-divider" />
               <button className="button subtle burst-button" onClick={() => preview.burst()}>
-                <Icon name="burst" /> Burst
+                <Icon name="burst" /> {t('Burst')}
               </button>
             </div>
             <PreviewStats />
             <select
-              aria-label="Playback speed"
+              aria-label={t('Playback speed')}
               value={project.scene.timeScale}
               onChange={(e) => actions.scene({timeScale: Number(e.target.value)})}
             >
@@ -238,33 +256,34 @@ function Workspace() {
                 .sort((a, b) => a - b)
                 .map((v) => (
                   <option key={v} value={v}>
-                    {v}× speed
+                    {v}
+                    {t('× speed')}
                   </option>
                 ))}
             </select>
           </div>
           <div className="workspace-note">
             <span>
-              <kbd>Space</kbd> play / pause <kbd>R</kbd> restart
+              <kbd>{t('Space')}</kbd> {t('play / pause')} <kbd>{t('R')}</kbd> {t('restart')}
             </span>
-            <span>Built for experimentation.</span>
+            <span>{t('Built for experimentation.')}</span>
           </div>
         </main>
         <Inspector />
       </div>
       <footer className="statusbar">
         <span>
-          <i /> All systems creative
+          <i /> {t('All systems creative')}
         </span>
-        <span>Changes appear in real time</span>
+        <span>{t('Changes appear in real time')}</span>
         <span>PARTICLE FLUX STUDIO</span>
       </footer>
       {(error || notice) && !modal && (
         <div className={`toast ${error ? 'error' : ''}`} role={error ? 'alert' : 'status'}>
-          <span>{error || notice}</span>
+          <span>{t(error || notice)}</span>
           <button
             className="icon-button"
-            aria-label="Dismiss notification"
+            aria-label={t('Dismiss notification')}
             onClick={() => store.patch({error: '', notice: ''})}
           >
             <Icon name="close" />
@@ -276,10 +295,14 @@ function Workspace() {
   );
 }
 function PreviewCanvas() {
+  const locale = useLocale();
   const {store, stats, preview} = useEditor();
   const {scene} = useStore(store).project;
   const {ready} = useStore(stats);
   const host = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    host.current?.querySelector('canvas')?.setAttribute('aria-label', t('Live particle preview'));
+  }, [locale, ready]);
   useEffect(() => {
     if (host.current) void preview.mount(host.current);
     return () => preview.destroy();
@@ -287,7 +310,7 @@ function PreviewCanvas() {
   return (
     <div className={`preview-canvas ${scene.grid ? 'with-grid' : ''}`} style={{backgroundColor: scene.background}}>
       <div className="canvas-host" ref={host} />
-      {!ready && <div className="preview-loading">Preparing your canvas…</div>}
+      {!ready && <div className="preview-loading">{t('Preparing your canvas…')}</div>}
       <div className="canvas-corner top-left" />
       <div className="canvas-corner bottom-right" />
     </div>
@@ -299,13 +322,16 @@ function PreviewStats() {
   return (
     <div className="preview-stats" aria-live="off">
       <span>
-        <b>{state.count.toLocaleString()}</b> particles
+        <b>{state.count.toLocaleString()}</b> {quantity(state.count, 'particles', false)}
       </span>
       <span>
         <i />
-        {state.fps} fps
+        {state.fps} {t('fps')}
       </span>
-      <span className="elapsed">{(state.elapsed / 1000).toFixed(1)}s</span>
+      <span className="elapsed">
+        {(state.elapsed / 1000).toFixed(1)}
+        {t('s')}
+      </span>
     </div>
   );
 }

@@ -15,6 +15,199 @@ const {PRESETS, defaultProject} = require('../src/domain/presets');
 const config = new ConfigService();
 const {filterPresets, PRESET_CATEGORIES} = require('../src/domain/presetCatalog');
 
+test('preview switches through every preset with live force fields and keeps simulating', async (t) => {
+  const {Assets, Texture} = require('pixi.js');
+  const {PreviewRenderer} = require('../src/services/PreviewRenderer');
+  t.mock.method(Assets, 'load', async () => Texture.WHITE);
+  const store = new EditorStore();
+  const renderer = new PreviewRenderer(store, new PreviewStore());
+  renderer.app = {};
+  renderer.layout = () => {};
+  try {
+    for (const preset of [...PRESETS, ...PRESETS]) {
+      store.patch({project: preset.project, error: ''});
+      await renderer.sync();
+      assert.equal(store.getState().error, '', preset.id);
+      assert.ok(renderer.emitter, preset.id);
+      for (let frame = 0; frame < 60; frame++) renderer.emitter.update(1000 / 60);
+      renderer.onPointerLeave();
+      renderer.report();
+      assert.equal(store.getState().playing, true, preset.id);
+    }
+  } finally {
+    renderer.app = undefined;
+    renderer.destroy();
+  }
+});
+
+test('preview survives a failed replacement and ignores obsolete texture loads', async (t) => {
+  const {Assets, Texture} = require('pixi.js');
+  const {PreviewRenderer} = require('../src/services/PreviewRenderer');
+  let load = async () => Texture.WHITE;
+  t.mock.method(Assets, 'load', (...args) => load(...args));
+  const store = new EditorStore();
+  const renderer = new PreviewRenderer(store, new PreviewStore());
+  renderer.app = {};
+  renderer.layout = () => {};
+  try {
+    await renderer.sync();
+    const invalid = {...defaultProject(), config: {emitterConfig: {spawnInterval: 0}, particleConfig: {}}};
+    store.patch({project: invalid});
+    await renderer.sync();
+    assert.match(store.getState().error, /Preview:/);
+    assert.equal(renderer.emitter, undefined);
+    assert.doesNotThrow(() => renderer.onPointerLeave());
+    assert.doesNotThrow(() => renderer.report());
+
+    let rejectOld;
+    load = () => new Promise((_, reject) => (rejectOld = reject));
+    store.patch({project: defaultProject(), error: ''});
+    const obsolete = renderer.sync();
+    load = async () => Texture.WHITE;
+    // A scene-only change while textures load must still finish the pending rebuild.
+    store.patch({project: {...store.getState().project, scene: {...store.getState().project.scene, zoom: 2}}});
+    await renderer.sync();
+    const current = renderer.emitter;
+    assert.ok(current);
+    rejectOld(new Error('Obsolete texture failure'));
+    await obsolete;
+    assert.equal(store.getState().error, '');
+    assert.equal(renderer.emitter, current);
+    assert.doesNotThrow(() => current.update(1000 / 60));
+
+    let finishOld;
+    load = () => new Promise((resolve) => (finishOld = resolve));
+    store.patch({project: defaultProject()});
+    const slow = renderer.sync();
+    load = async () => Texture.WHITE;
+    store.patch({project: PRESETS[1].project});
+    await renderer.sync();
+    const latest = renderer.emitter;
+    finishOld(Texture.WHITE);
+    await slow;
+    assert.equal(renderer.emitter, latest);
+    assert.equal(renderer.last, PRESETS[1].project);
+    assert.equal(store.getState().error, '');
+  } finally {
+    renderer.app = undefined;
+    renderer.destroy();
+  }
+});
+
+test('language defaults to English, persists independently, and tolerates unavailable storage', () => {
+  const {LANGUAGE_STORAGE_KEY, readLocale, setLocale, t} = require('../src/i18n');
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const values = new Map();
+  try {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key) => values.get(key) ?? null,
+        setItem: (key, value) => values.set(key, value),
+      },
+    });
+    assert.equal(readLocale(), 'en');
+    values.set(LANGUAGE_STORAGE_KEY, 'fr');
+    assert.equal(readLocale(), 'en');
+    setLocale('ru');
+    assert.equal(readLocale(), 'ru');
+    assert.equal(t('Project name'), 'Название проекта');
+    assert.deepEqual([...values.keys()], [LANGUAGE_STORAGE_KEY]);
+    setLocale('en');
+    assert.equal(readLocale(), 'en');
+    assert.equal(t('Project name'), 'Project name');
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new Error('Blocked');
+      },
+    });
+    assert.equal(readLocale(), 'en');
+    assert.doesNotThrow(() => setLocale('ru'));
+    assert.equal(t('Scene'), 'Сцена');
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'localStorage', original);
+    else delete globalThis.localStorage;
+    setLocale('en');
+  }
+});
+
+test('Russian catalog search and translations preserve config values and nested form behavior', () => {
+  const React = require('react');
+  const {renderToStaticMarkup} = require('react-dom/server');
+  const {setLocale, t, quantity} = require('../src/i18n');
+  const {EditorProvider, createEditor} = require('../src/context');
+  const {Inspector} = require('../src/ui/Inspector');
+  const {Select} = require('../src/ui/Controls');
+  const {TEXTURES} = require('../src/domain/presets');
+  const forms = require('../src/ui/FeatureEditor');
+  const editor = createEditor();
+  const before = config.stringify(editor.store.getState().project);
+  try {
+    setLocale('ru');
+    assert.equal(t('Key 2 time'), 'Ключевой кадр 2: время');
+    assert.equal(t('Enable {0}', 'Force fields'), 'Включить: Силовые поля');
+    assert.equal(t('Moving obstacle 2'), 'Подвижное препятствие 2');
+    assert.equal(quantity(1, 'examples'), '1 пример');
+    assert.equal(quantity(2, 'examples'), '2 примера');
+    assert.equal(quantity(11, 'examples'), '11 примеров');
+    assert.equal(quantity(21, 'examples'), '21 пример');
+    assert.equal(t('Preview: Invalid world settings.'), 'Предпросмотр: Некорректные настройки мира.');
+    for (const preset of PRESETS) {
+      for (const text of [preset.name, preset.description, ...preset.features.flatMap((f) => [f.label, f.description])])
+        assert.notEqual(t(text), text, text);
+    }
+    for (const item of [...TEXTURES, ...PRESET_CATEGORIES]) {
+      const text = item.name || item.label;
+      assert.notEqual(t(text), text, text);
+    }
+    function checkSchema(schema) {
+      for (const option of schema.options || []) assert.notEqual(t(option), option, option);
+      for (const [key, child] of Object.entries(schema.fields || {})) {
+        if (!['x', 'y'].includes(key)) assert.notEqual(t(forms.labelFor(key)), forms.labelFor(key), key);
+        checkSchema(child);
+      }
+      for (const [label, child] of Object.entries(schema.variants || {})) {
+        assert.notEqual(t(label), label, label);
+        checkSchema(child);
+      }
+      if (schema.item) checkSchema(schema.item);
+    }
+    for (const fields of [forms.motionFields, forms.emissionFields, forms.worldFields, forms.particleFields])
+      for (const [key, schema] of Object.entries(fields)) {
+        assert.notEqual(t(forms.labelFor(key)), forms.labelFor(key), key);
+        checkSchema(schema);
+      }
+    assert.ok(filterPresets(PRESETS, 'туманность').some((p) => p.id === 'nebula'));
+    assert.ok(filterPresets(PRESETS, 'шлейфы').length > 0);
+    assert.ok(filterPresets(PRESETS, 'emissionPerDistance').length > 0);
+    const select = renderToStaticMarkup(
+      React.createElement(Select, {
+        label: 'Blend mode',
+        value: 'add',
+        options: ['normal', 'add', 'screen'],
+        onChange() {},
+      }),
+    );
+    assert.match(select, /value="add" selected="">Сложение/);
+    assert.match(select, /aria-label="Режим смешивания"/);
+    for (const tab of ['emitter', 'particle', 'shape', 'motion', 'world', 'texture', 'scene']) {
+      editor.store.patch({tab});
+      const html = renderToStaticMarkup(
+        React.createElement(EditorProvider, {value: editor}, React.createElement(Inspector)),
+      );
+      assert.match(html, /ИНСПЕКТОР/, tab);
+      assert.doesNotMatch(html, />(?:Live editing|Lifetime|Emission|Force fields|Texture library)</, tab);
+    }
+    assert.equal(config.stringify(editor.store.getState().project), before);
+    setLocale('en');
+    assert.equal(t('Key 2 time'), 'Key 2 time');
+    assert.equal(t('Unknown custom name'), 'Unknown custom name');
+  } finally {
+    setLocale('en');
+  }
+});
+
 test('preset catalog searches actual features and combines category and multi-word filters', () => {
   assert.equal(new Set(PRESETS.map((p) => p.id)).size, PRESETS.length);
   for (const preset of PRESETS) {

@@ -12,6 +12,7 @@ import wave from '../assets/wave.png';
 import type {NumberCurveConfig, ParticleConfig, ParticleEmitterConfig} from 'particle-flux';
 
 import {advancedPresets} from './advancedPresets';
+import {atmospherePresets} from './atmospherePresets';
 import {migrateV2Config} from './migration';
 import {describePreset, presetCategory} from './presetCatalog';
 import type {Preset, Project, SceneSettings, TextureAsset} from './types';
@@ -373,7 +374,11 @@ examples.push(
     },
   },
 );
-export const PRESETS: Preset[] = [...examples, ...advancedPresets(TEXTURES, DEFAULT_SCENE)].map((example) => ({
+export const PRESETS: Preset[] = [
+  ...examples,
+  ...advancedPresets(TEXTURES, DEFAULT_SCENE),
+  ...atmospherePresets(TEXTURES, DEFAULT_SCENE),
+].map((example) => ({
   ...example,
   category: presetCategory(example.id),
   features: describePreset(example.project),

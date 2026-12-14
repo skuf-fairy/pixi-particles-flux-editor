@@ -96,7 +96,6 @@ export class PreviewRenderer {
     if (this.last === project || !this.app || this.disposed) return;
     if (!project.scene.followPointer) this.pointer = undefined;
     const previous = this.last;
-    this.last = project;
     const rebuild =
       !previous ||
       previous.config !== project.config ||
@@ -108,13 +107,12 @@ export class PreviewRenderer {
     if (rebuild) {
       try {
         const textures = await Promise.all(project.textures.map((t) => Assets.load<Texture>(t.url)));
-        if (this.disposed || revision !== this.revision) {
-          this.last = undefined;
-          if (!this.disposed) void this.sync();
-          return;
-        }
+        if (this.disposed || revision !== this.revision) return;
         this.textures = textures;
-        this.emitter?.destroy();
+        const options = this.createOptions(project);
+        const previousEmitter = this.emitter;
+        this.emitter = undefined;
+        previousEmitter?.destroy();
         this.particles.removeChildren().forEach((child) => child.destroy());
         this.emitter = new ParticleEmitter<Sprite>(
           {
@@ -132,7 +130,7 @@ export class PreviewRenderer {
             return sprite;
           }),
           project.config,
-          {...this.createOptions(project), autoUpdate: false, seed: project.scene.seed},
+          {...options, autoUpdate: false, seed: project.scene.seed},
         );
         if (
           project.config.emitterConfig.spawnInterval === undefined &&
@@ -145,9 +143,12 @@ export class PreviewRenderer {
         this.elapsed = 0;
         this.accumulator = 0;
       } catch (error) {
+        if (this.disposed || revision !== this.revision) return;
+        this.last = project;
         this.editor.patch({error: `Preview: ${error instanceof Error ? error.message : String(error)}`});
       }
     }
+    this.last = project;
     if (!project.scene.followPointer) this.pointer = undefined;
 
     this.particles.blendMode = project.scene.blend;
@@ -238,7 +239,7 @@ export class PreviewRenderer {
       center: () =>
         this.livePoint((typeof area.center === 'function' ? area.center() : area.center) || {x: 0, y: 0}, `area:${i}`),
     }));
-    options.forceFields = o?.fields?.map((field, i) => {
+    options.forceFields = o?.fields?.map(({type, ...field}, i) => {
       const config = {
         ...field,
         center: () =>
@@ -247,9 +248,9 @@ export class PreviewRenderer {
             `field:${i}`,
           ),
       };
-      return field.type === 'wind'
+      return type === 'wind'
         ? new WindField(config as import('particle-flux').WindFieldOptions)
-        : field.type === 'radial'
+        : type === 'radial'
           ? new RadialField(config as import('particle-flux').PointFieldOptions)
           : new VortexField(config as import('particle-flux').PointFieldOptions);
     });
@@ -408,6 +409,7 @@ export class PreviewRenderer {
     host?.removeEventListener('pointermove', this.onPointerMove);
     host?.removeEventListener('pointerleave', this.onPointerLeave);
     this.emitter?.destroy();
+    this.emitter = undefined;
     this.filter?.destroy();
     this.app?.destroy(true, {children: true});
     this.app = undefined;

@@ -1,3 +1,5 @@
+import {t} from '../i18n';
+
 import React, {useEffect, useId, useLayoutEffect, useRef, useState} from 'react';
 import {createPortal} from 'react-dom';
 
@@ -20,7 +22,7 @@ export function SettingHelp({label, descriptionId}: {label: string; descriptionI
       top:
         rect.bottom + tip.height + 20 <= window.innerHeight ? rect.bottom + 8 : Math.max(12, rect.top - tip.height - 8),
     });
-  }, [open]);
+  }, [open, description]);
   useEffect(() => {
     if (!open) return;
     const dismiss = () => setOpen(false);
@@ -46,7 +48,7 @@ export function SettingHelp({label, descriptionId}: {label: string; descriptionI
         ref={anchor}
         type="button"
         className="setting-help-button"
-        aria-label={`About ${label}`}
+        aria-label={t('About {0}', label)}
         aria-describedby={id}
         aria-expanded={open}
         onMouseEnter={() => setOpen(true)}
@@ -64,13 +66,13 @@ export function SettingHelp({label, descriptionId}: {label: string; descriptionI
         <span aria-hidden="true">?</span>
       </button>
       <span className="visually-hidden" id={id}>
-        {description}
+        {t(description)}
       </span>
       {open &&
         createPortal(
           <div ref={tooltip} className="setting-tooltip" role="tooltip" style={position}>
-            <strong>{label}</strong>
-            <p>{description}</p>
+            <strong>{t(label)}</strong>
+            <p>{t(description)}</p>
           </div>,
           document.body,
         )}
@@ -81,7 +83,7 @@ export function SettingHelp({label, descriptionId}: {label: string; descriptionI
 export function FieldLabel({label, inputId, descriptionId}: {label: string; inputId: string; descriptionId: string}) {
   return (
     <span className="field-label">
-      <label htmlFor={inputId}>{label}</label>
+      <label htmlFor={inputId}>{t(label)}</label>
       <SettingHelp label={label} descriptionId={descriptionId} />
     </span>
   );

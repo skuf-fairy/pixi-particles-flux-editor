@@ -1,3 +1,5 @@
+import {t} from '../i18n';
+
 import React, {useEffect, useId, useRef, useState} from 'react';
 
 import {FieldLabel, SettingHelp} from './SettingHelp';
@@ -47,7 +49,7 @@ export function NumberField({
       <FieldLabel label={label} inputId={id} descriptionId={descriptionId} />
       <span className="number-wrap">
         <input
-          aria-label={label}
+          aria-label={t(label)}
           id={id}
           aria-describedby={getSettingHelp(label) ? descriptionId : undefined}
           type="number"
@@ -66,7 +68,7 @@ export function NumberField({
             }
           }}
         />
-        {suffix && <small>{suffix}</small>}
+        {suffix && <small>{t(suffix)}</small>}
       </span>
     </div>
   );
@@ -103,11 +105,11 @@ export function TextField({
     >
       <FieldLabel label={label} inputId={id} descriptionId={descriptionId} />
       <input
-        aria-label={label}
+        aria-label={t(label)}
         id={id}
         aria-describedby={describedBy || undefined}
         value={draft}
-        placeholder={placeholder}
+        placeholder={placeholder ? t(placeholder) : undefined}
         onChange={(e) => setDraft(e.target.value)}
         onFocus={() => showFullValue && setShowValueHint(true)}
         onClick={() => showFullValue && setShowValueHint(true)}
@@ -146,7 +148,7 @@ export function Select({
       <FieldLabel label={label} inputId={id} descriptionId={descriptionId} />
       <select
         id={id}
-        aria-label={label}
+        aria-label={t(label)}
         aria-describedby={getSettingHelp(label) ? descriptionId : undefined}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -154,11 +156,11 @@ export function Select({
         {options.map((o) =>
           typeof o === 'string' ? (
             <option key={o} value={o}>
-              {o}
+              {t(o)}
             </option>
           ) : (
             <option key={o.value} value={o.value}>
-              {o.label}
+              {t(o.label)}
             </option>
           ),
         )}
@@ -182,7 +184,7 @@ export function Toggle({
       <FieldLabel label={label} inputId={id} descriptionId={descriptionId} />
       <input
         id={id}
-        aria-label={label}
+        aria-label={t(label)}
         aria-describedby={getSettingHelp(label) ? descriptionId : undefined}
         type="checkbox"
         role="switch"
@@ -212,13 +214,13 @@ export function Section({
     <details className="section" open={defaultOpen}>
       <summary>
         <span className="chevron">›</span>
-        <strong>{title}</strong>
+        <strong>{t(title)}</strong>
         <SettingHelp label={title} />
-        {hint && <small>{hint}</small>}
+        {hint && <small>{t(hint)}</small>}
         {onToggle && (
           <input
-            aria-label={`Enable ${title}`}
-            title={`Enable ${title}`}
+            aria-label={t('Enable {0}', title)}
+            title={t('Enable {0}', title)}
             type="checkbox"
             checked={enabled}
             onClick={(e) => e.stopPropagation()}
@@ -242,7 +244,7 @@ export function ColorField({
   return (
     <div className="color-field">
       <input
-        aria-label={`${label} picker`}
+        aria-label={t('{0} picker', label)}
         type="color"
         value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'}
         onChange={(e) => onChange(e.target.value)}
